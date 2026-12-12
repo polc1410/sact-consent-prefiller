@@ -1,5 +1,7 @@
 # SACT consent pre-filler
 
+**Use it now: https://polc1410.github.io/sact-consent-prefiller/**
+
 A single web page that fills in the **national CRUK regimen-specific SACT consent forms** for you, so less clinic time goes on writing the same details by hand.
 
 It opens the current official form straight from CRUK, adds the details you'd otherwise write by hand, and gives you a PDF to print, or to sign digitally and send to the chemotherapy unit.
@@ -27,7 +29,7 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 
 ## Using it
 
-1. Download [`dist/sact-consent-prefiller.html`](dist/sact-consent-prefiller.html) and open it in Edge or Chrome. It can also be hosted on an intranet or GitHub Pages.
+1. Open it at **https://polc1410.github.io/sact-consent-prefiller/**, or download [`dist/sact-consent-prefiller.html`](dist/sact-consent-prefiller.html) and open it in Edge or Chrome. It can also be hosted on an intranet.
 2. Open **Settings** and add your name and job title, your consultants and your chemo units (hospital and Trust name; the patient contact line is optional).
 3. **Browse CRUK forms…**, pick a form, choose the oncologist and unit, paste the patient details, click boxes and lines as needed, then **Download PDF** or **Open to print**.
 

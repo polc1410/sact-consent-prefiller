@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SACT consent pre-filler</title>
+<meta name="description" content="Fills in the national CRUK regimen-specific SACT consent forms in your browser. Nothing is uploaded.">
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dde5; --bg:#f6f7f9; --accent:#1f4e8c; --accentbg:#eef3fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:40px 20px 30px; }
+  h1 { font-size:30px; margin:0 0 8px; }
+  .lede { font-size:18px; color:var(--muted); margin:0 0 24px; }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; margin:0 0 28px; }
+  .btn { display:inline-block; padding:11px 20px; border-radius:8px; text-decoration:none; font-weight:600; border:1px solid var(--line); color:var(--ink); background:#fff; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:4px 22px; margin-bottom:18px; }
+  h2 { font-size:18px; margin:18px 0 6px; }
+  ul { padding-left:20px; margin:6px 0 16px; }
+  li { margin:4px 0; }
+  a { color:var(--accent); }
+  .small { font-size:13.5px; color:var(--muted); }
+  footer { max-width:760px; margin:0 auto; padding:0 20px 40px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SACT consent pre-filler</h1>
+  <p class="lede">Fills in the national CRUK regimen-specific SACT consent forms for you, so less clinic time goes on writing the same details by hand.</p>
+  <div class="actions">
+    <a class="btn primary" href="dist/sact-consent-prefiller.html">Open the tool</a>
+    <a class="btn" href="dist/sact-consent-prefiller.html" download>Download it to use offline</a>
+    <a class="btn" href="https://github.com/polc1410/sact-consent-prefiller">Source and documentation</a>
+  </div>
+
+  <div class="card">
+    <h2>What it does</h2>
+    <ul>
+      <li>Opens the current official form straight from <a href="https://cruk.org/sact_consent">cruk.org/sact_consent</a>, with search and favourites, and tells you when a form has been updated.</li>
+      <li>Fills in your details, the responsible consultant and the hospital/Trust from settings you enter once.</li>
+      <li>Picks out patient name, date of birth and NHS number from a copied EPR banner, for you to check.</li>
+      <li>Lets you tick or strike through boxes and type on blank lines, with one button to tick all the side effects and "I have discussed" statements.</li>
+      <li>Adds the matching CRUK patient information pages after the form, so one print gives the patient everything.</li>
+      <li>Leaves a box for a digital signature, with ticks and text fixed into the page.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Privacy</h2>
+    <ul>
+      <li>Everything runs in your browser. There is no server and no account.</li>
+      <li>It only downloads from Cancer Research UK. Nothing is uploaded.</li>
+      <li>Patient details are never saved. Only your own settings are kept, in this browser.</li>
+    </ul>
+    <p class="small">Check your organisation's consent and information governance policies before using it for electronic sending or signing. Always look over the filled form before use.</p>
+  </div>
+</main>
+<footer class="small">
+  <p>© 2026 Calum Polwart. Free for noncommercial use, including by the NHS, under the <a href="LICENSE.md">PolyForm Noncommercial License 1.0.0</a>; wider uses may be granted on request (see <a href="NOTICE.md">NOTICE</a>).</p>
+  <p>This is an independent tool, not produced or endorsed by Cancer Research UK or the UK SACT Board. It depends on the layout of the CRUK forms and website, and comes without warranty.</p>
+</footer>
+</body>
+</html>
