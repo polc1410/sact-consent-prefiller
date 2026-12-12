@@ -9,7 +9,7 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 ## What it does
 
 - **Always the current form.** "Browse CRUK forms…" reads the live list on [cruk.org/sact_consent](https://cruk.org/sact_consent) (about 550 forms), with search, tumour-group filter and favourites. It tells you when a form has a new version since you last used it, and warns when a form is past its review date.
-- **Your details, once.** Your name and job title, the responsible consultant / oncologist (printed side by side), and the hospital/Trust for the chemo unit are set up once in Settings and filled in automatically.
+- **Your details, once.** Your name and job title, your consultants (oncologists / haematologists) and the hospital/Trust for each chemo unit are set up once in Settings and filled in automatically. For delegated consent the Responsible consultant box holds the consultant and your name goes in Health professional details; if you take consent in your own right you can choose to appear side by side with the consultant.
 - **Patient details from your EPR.** Copy the patient banner in the EPR and switch back: the page reads the clipboard (with your permission) and picks out name, date of birth and NHS number (with a check-digit test) for you to confirm. Or leave it blank and use addressograph labels.
 - **Tick boxes.** Click a box once to tick, twice to strike the item through (e.g. fertility items that don't apply), three times to clear. One button ticks every side effect and the "I have discussed…" statements; you can then untick or strike individual items.
 - **Typing on the form.** Click any blank writing line on the preview to type on it (long text runs onto the next line). Special requirements (e.g. height, weight, when treatment is booked) wrap across their lines.
@@ -28,7 +28,7 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 ## Using it
 
 1. Download [`dist/sact-consent-prefiller.html`](dist/sact-consent-prefiller.html) and open it in Edge or Chrome. It can also be hosted on an intranet or GitHub Pages.
-2. Open **Settings** and add your name and job title, your oncologists and your chemo units (hospital and Trust name; the patient contact line is optional).
+2. Open **Settings** and add your name and job title, your consultants and your chemo units (hospital and Trust name; the patient contact line is optional).
 3. **Browse CRUK forms…**, pick a form, choose the oncologist and unit, paste the patient details, click boxes and lines as needed, then **Download PDF** or **Open to print**.
 
 Settings can be exported and imported to move them between PCs. If CRUK can't be reached, you can still choose a folder of forms or drop a PDF onto the page.
@@ -51,6 +51,10 @@ npm test             # downloads two live forms from CRUK and fills them (needs 
 ```
 
 `src/template.html` is the whole app; `src/build.js` inlines [pdf-lib](https://pdf-lib.js.org/) (to write the PDF) and [PDF.js](https://mozilla.github.io/pdf.js/) (to read and preview it) so the result is a single offline-capable file. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## No warranty
+
+This tool is provided as is, without warranty of any kind, and the licence excludes liability. It depends on the layout of CRUK's consent forms and of the CRUK web pages it reads, which may change at any time without notice and could stop parts of it working or, in principle, put text in the wrong place. The person completing the form remains responsible for it: always check the completed form before use.
 
 ## Known limitations
 

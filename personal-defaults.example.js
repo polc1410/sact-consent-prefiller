@@ -5,12 +5,14 @@ const DEFAULTS = {
   name:'Your Name', title:'Consultant Pharmacist',
   oncologists:[
     {name:'Dr Example', title:CLIN},     // CLIN = Consultant Clinical Oncologist
-    {name:'Dr Sample', title:MED}        // MED  = Consultant Medical Oncologist
+    {name:'Dr Sample', title:MED},       // MED  = Consultant Medical Oncologist
+    {name:'Dr Haem', title:HAEM}         // HAEM = Consultant Haematologist
   ],
   lastOnc:0,
   units:[
     {name:'Example Hospital', trust:'Example NHS Foundation Trust', contact:''}
   ],
   lastUnit:0,
-  favs:[], crukGroup:'', seen:{}, autoTick:false, clipAuto:true
+  favs:[], crukGroup:'', seen:{}, autoTick:false, clipAuto:true,
+  teamMode:'consultant'   // or 'side': you and the consultant side by side in the Responsible consultant box
 };

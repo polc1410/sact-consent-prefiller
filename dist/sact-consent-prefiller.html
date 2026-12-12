@@ -115,8 +115,12 @@
 
   <!-- 2. Team -->
   <section class="card">
-    <h2>2. Consent team <small>printed side by side under Responsible consultant</small></h2>
-    <div class="note" style="margin:0 0 6px">Me: <b id="meLabel"></b> · Oncologist:</div>
+    <h2>2. Consent team</h2>
+    <div class="chips" id="teamMode" style="margin-bottom:8px">
+      <label title="For delegated consent: the consultant goes in the Responsible consultant box; your name only goes in Health professional details"><input type="radio" name="teamMode" value="consultant"> Responsible consultant only</label>
+      <label title="If you take consent in your own right: you and the consultant side by side in the Responsible consultant box"><input type="radio" name="teamMode" value="side"> Me and the consultant side by side</label>
+    </div>
+    <div class="note" style="margin:0 0 6px"><span id="meWrap">Me: <b id="meLabel"></b> · </span>Consultant (oncologist / haematologist):</div>
     <div class="chips" id="oncs"></div>
     <label for="unit">Chemo unit</label>
     <select id="unit"></select>
@@ -137,14 +141,14 @@
       <div><label for="pDob">Date of birth</label><input type="text" id="pDob" placeholder="dd/mm/yyyy" autocomplete="off"></div>
       <div><label for="pNhs">NHS number <span id="nhsFlag" class="nhsflag"></span></label><input type="text" id="pNhs" autocomplete="off"></div>
     </div>
-    <label for="pSpecial">Special requirements / other info (wraps over the 4 lines on p1)</label>
+    <label for="pSpecial">Special requirements / other info (wraps over the lines in the patient details box)</label>
     <textarea id="pSpecial" rows="3" autocomplete="off" placeholder="e.g. Ht 165 cm, Wt 70 kg. Treatment planned w/c 12/01"></textarea>
-    <label class="check"><input type="checkbox" id="pLabels" checked> Also print patient ID in the label box on pages 2–6</label>
+    <label class="check"><input type="checkbox" id="pLabels" checked> Also print patient ID in the label box on the other pages</label>
   </section>
 
   <!-- 4. My section -->
   <section class="card">
-    <h2>4. My section (p4)</h2>
+    <h2>4. My section <small>Health professional details</small></h2>
     <label class="check" style="margin-top:0"><input type="checkbox" id="mDateOn" checked> Date it <input type="date" id="mDate" style="width:auto;margin-left:6px"></label>
     <label class="check"><input type="checkbox" id="mSigBox" checked> Add a "sign here" box for my digital ID on the Signed line</label>
     <div class="note">Sign the downloaded PDF in Adobe with your digital ID. Signing seals it: ticks and text can't then be changed without the signature showing as invalid.</div>
@@ -169,10 +173,10 @@
         <div><label for="sName">My name (PRINT)</label><input type="text" id="sName"></div>
         <div><label for="sTitle">My job title</label><input type="text" id="sTitle"></div>
       </div>
-      <h2 style="margin-top:14px">Oncologists</h2>
+      <h2 style="margin-top:14px">Consultants <small>oncologists / haematologists</small></h2>
       <div class="edit-list" id="oncEdit"></div>
-      <button id="oncAdd">Add oncologist</button>
-      <h2 style="margin-top:14px">Chemo units <small>name · Trust (2nd line of hospital box) · p5 contact (optional)</small></h2>
+      <button id="oncAdd">Add consultant</button>
+      <h2 style="margin-top:14px">Chemo units <small>name · Trust (2nd line of the hospital box) · patient contact (optional)</small></h2>
       <div class="edit-list" id="unitEdit"></div>
       <button id="unitAdd">Add unit</button>
       <div class="actions" style="margin-top:14px">
@@ -201,7 +205,8 @@
 <footer style="padding:0 24px 24px;color:var(--muted);font-size:12.5px">
   SACT consent pre-filler · © 2026 Calum Polwart · free for noncommercial use, including all NHS use, under the PolyForm Noncommercial License 1.0.0 ·
   <a href="https://github.com/polc1410/sact-consent-prefiller" target="_blank" rel="noopener">source, updates and requests</a> ·
-  not produced or endorsed by Cancer Research UK; consent forms © Cancer Research UK / Guy's and St Thomas' NHS Foundation Trust
+  not produced or endorsed by Cancer Research UK; consent forms © Cancer Research UK / Guy's and St Thomas' NHS Foundation Trust.<br>
+  Provided as is, without warranty of any kind. It relies on the layout of CRUK's consent forms and website, which may change at any time: always check the completed form before use.
 </footer>
 
 <dialog id="cruk">
@@ -282,13 +287,13 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt
 
 // ================= settings =================
 const STORE = 'sactConsentPrefill.v2';
-const CLIN = 'Consultant Clinical Oncologist', MED = 'Consultant Medical Oncologist';
+const CLIN = 'Consultant Clinical Oncologist', MED = 'Consultant Medical Oncologist', HAEM = 'Consultant Haematologist';
 // DEFAULTS-START
 const DEFAULTS = {
   name:'', title:'',
   oncologists:[], lastOnc:-1,
   units:[], lastUnit:-1,
-  favs:[], crukGroup:'', seen:{}, autoTick:false, clipAuto:true
+  favs:[], crukGroup:'', seen:{}, autoTick:false, clipAuto:true, teamMode:'consultant'
 };
 // DEFAULTS-END
 let S = Object.assign(structuredClone(DEFAULTS), JSON.parse(localStorage.getItem(STORE) || '{}'));
@@ -310,14 +315,14 @@ function renderOncs() {
     box.appendChild(l);
   };
   S.oncologists.forEach((o, i) => add(i, o.name));
-  add(-1, S.oncologists.length ? 'None' : 'None yet: add oncologists in Settings');
+  add(-1, S.oncologists.length ? 'None' : 'None yet: add consultants in Settings');
   // settings editor
   const ed = $('oncEdit'); ed.innerHTML = '';
   S.oncologists.forEach((o, i) => {
     const r = document.createElement('div'); r.className = 'er o';
-    r.innerHTML = `<input type="text" aria-label="Name"><select aria-label="Job title"><option>${CLIN}</option><option>${MED}</option><option value="__other">Other…</option></select><button title="Remove">×</button>`;
+    r.innerHTML = `<input type="text" aria-label="Name"><select aria-label="Job title"><option>${CLIN}</option><option>${MED}</option><option>${HAEM}</option><option value="__other">Other…</option></select><button title="Remove">×</button>`;
     const [n, t] = r.querySelectorAll('input,select'); n.value = o.name;
-    if ([CLIN, MED].includes(o.title)) t.value = o.title; else { const op = new Option(o.title, o.title, true, true); t.insertBefore(op, t.lastChild); }
+    if ([CLIN, MED, HAEM].includes(o.title)) t.value = o.title; else { const op = new Option(o.title, o.title, true, true); t.insertBefore(op, t.lastChild); }
     n.addEventListener('change', () => { o.name = n.value.trim(); save(); renderOncs(); schedule(); });
     t.addEventListener('change', () => { if (t.value === '__other') { const v = prompt('Job title'); if (v) o.title = v.trim(); } else o.title = t.value; save(); renderOncs(); schedule(); });
     r.querySelector('button').addEventListener('click', () => { if (!confirm(`Remove ${o.name}?`)) return; S.oncologists.splice(i, 1); if (S.lastOnc >= S.oncologists.length) S.lastOnc = -1; save(); renderOncs(); schedule(); });
@@ -331,11 +336,11 @@ function renderUnits() {
   S.units.forEach((u, i) => sel.add(new Option(u.name, i, false, S.lastUnit === i)));
   sel.add(new Option('— none (handwrite) —', -1, false, S.lastUnit === -1));
   const u = S.units[S.lastUnit];
-  $('unitNote').textContent = u && !u.trust ? 'Trust name not set for this unit yet (Settings). The p5 contact line is left blank unless you add one.' : '';
+  $('unitNote').textContent = u && !u.trust ? 'Trust name not set for this unit yet (Settings). The patient contact line (Further information for patients) is left blank unless you add one.' : '';
   const ed = $('unitEdit'); ed.innerHTML = '';
   S.units.forEach((u, i) => {
     const r = document.createElement('div'); r.className = 'er u';
-    r.innerHTML = `<input type="text" placeholder="Hospital / unit name"><input type="text" placeholder="NHS Trust"><div class="full"><input type="text" placeholder="p5 contact (optional, leave blank to leave the line empty)"><button title="Remove">×</button></div>`;
+    r.innerHTML = `<input type="text" placeholder="Hospital / unit name"><input type="text" placeholder="NHS Trust"><div class="full"><input type="text" placeholder="Contact for patients, under Further information for patients (optional)"><button title="Remove">×</button></div>`;
     const [n, t, c] = r.querySelectorAll('input');
     n.value = u.name; t.value = u.trust; c.value = u.contact;
     n.addEventListener('change', () => { u.name = n.value.trim(); save(); renderUnits(); schedule(); });
@@ -348,6 +353,12 @@ function renderUnits() {
 $('unit').addEventListener('change', () => { S.lastUnit = +$('unit').value; save(); renderUnits(); schedule(); });
 $('unitAdd').addEventListener('click', () => { S.units.push({name:'New unit', trust:'', contact:''}); save(); renderUnits(); });
 renderOncs(); renderUnits();
+function renderTeamMode() {
+  document.querySelectorAll('#teamMode input').forEach(r => { r.checked = r.value === (S.teamMode || 'consultant'); });
+  $('meWrap').style.display = S.teamMode === 'side' ? '' : 'none';
+}
+document.querySelectorAll('#teamMode input').forEach(r => r.addEventListener('change', () => { S.teamMode = r.value; save(); renderTeamMode(); schedule(); }));
+renderTeamMode();
 if (!S.name || !S.oncologists.length || !S.units.length) $('settingsBox').open = true;
 
 $('exportS').addEventListener('click', () => {
@@ -720,17 +731,19 @@ async function fill() {
   // Hospital box from chemo unit
   const u = S.units[S.lastUnit];
   if (u) { put(0, L.hosp1, u.name, 10, 225); put(0, L.hosp2, u.trust, 10, 225); }
-  // Consent team, side by side: me | oncologist
+  // Responsible consultant box: the consultant, or me and the consultant side by side
   if (L.team) {
     const T = L.team, onc = S.oncologists[S.lastOnc];
-    const people = [{name:S.name, title:S.title}]; if (onc) people.push(onc);
-    const colW = (T.x1 - T.x0) / 2 - 4;
+    const people = S.teamMode === 'side' ? [{name:S.name, title:S.title}] : [];
+    if (onc) people.push(onc);
+    const colW = people.length > 1 ? (T.x1 - T.x0) / 2 - 4 : T.x1 - T.x0 - 4;
     people.forEach((p, i) => {
       const x = T.x0 + i * (colW + 8);
       put(0, {x, y:T.nameY}, p.name, 10, colW);
       const w = (p.title || '').split(/\s+/); const first = w.length > 1 ? w[0] : (p.title || ''); const rest = w.length > 1 ? w.slice(1).join(' ') : '';
       // two small lines that sit in the gap above the Job title line, ending on it (forms vary in space below)
-      if (rest) { put(0, {x, y:T.titleY + 9}, first, 8.5, colW); put(0, {x, y:T.titleY}, rest, 8.5, colW); }
+      if (people.length === 1) put(0, {x, y:T.titleY}, p.title, 10, colW);
+      else if (rest) { put(0, {x, y:T.titleY + 9}, first, 8.5, colW); put(0, {x, y:T.titleY}, rest, 8.5, colW); }
       else put(0, {x, y:T.titleY}, first, 9.5, colW);
     });
   }
