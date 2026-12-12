@@ -13,7 +13,7 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 - **Patient details from your EPR.** Copy the patient banner in the EPR and switch back: the page reads the clipboard (with your permission) and picks out name, date of birth and NHS number (with a check-digit test) for you to confirm. Or leave it blank and use addressograph labels.
 - **Tick boxes.** Click a box once to tick, twice to strike the item through (e.g. fertility items that don't apply), three times to clear. One button ticks every side effect and the "I have discussed…" statements; you can then untick or strike individual items.
 - **Typing on the form.** Click any blank writing line on the preview to type on it (long text runs onto the next line). Special requirements (e.g. height, weight, when treatment is booked) wrap across their lines.
-- **Patient information.** Finds the matching CRUK patient information page(s) for the regimen, either a regimen page or one per drug.
+- **Patient information.** Finds the matching CRUK patient information page(s) for the regimen, either a regimen page or one per drug. Tick a page and its text is fetched from CRUK and added as extra pages after the consent form, so one print gives the patient everything; ticking also ticks the form's "Information leaflet" box. Each added page names its CRUK source and print date.
 - **Ready for a digital signature.** Everything is drawn into the page itself, and an empty signature box is placed on the health professional's "Signed" line. Signing in Adobe with a digital ID then seals the document.
 
 ## Privacy and safety
@@ -60,6 +60,7 @@ This tool is provided as is, without warranty of any kind, and the licence exclu
 
 - It depends on the layout of the CRUK forms and the CRUK web pages. A redesign could need an update; the tool reports what it couldn't find rather than filling the wrong place.
 - Patient information matching covers about 88% of current regimens fully or partly. The rest are mostly drugs without a CRUK patient page; check the links match the regimen.
+- Added patient information pages are a plain-text reprint of the CRUK web page: pictures and web links are left out. CRUK's own page is always the reference.
 - The EPR parser is a best guess at common banner formats.
 
 ## Licence

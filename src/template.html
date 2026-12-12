@@ -78,7 +78,14 @@
   .typer { position:absolute; border:1px solid var(--accent); background:#fffdf0; padding:0 3px; font-family:Helvetica,Arial,sans-serif; color:#0d2673; border-radius:2px; box-shadow:0 1px 4px rgba(0,0,0,.15); outline:none; }
   .hint { color:var(--muted); font-size:13.5px; }
   .toolbar .row2 { display:flex; gap:10px; align-items:center; flex-wrap:wrap; width:100%; }
-  #piList a { display:block; padding:5px 0; color:var(--accent); font-size:14.5px; }
+  #piCard { border:2px solid var(--accent); }
+  #piList .pi { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:14.5px; border-bottom:1px solid var(--line); }
+  #piList .pi:last-of-type { border-bottom:0; }
+  #piList .pi label { flex:1; cursor:pointer; display:flex; gap:8px; align-items:center; }
+  #piList .pi input { width:18px; height:18px; margin:0; }
+  #piList .pi a { color:var(--accent); font-size:13px; white-space:nowrap; }
+  #piList .pi .st { color:var(--muted); font-size:12.5px; }
+  #piList .pi .st.bad { color:#b3261e; }
   #piList .miss { color:var(--muted); font-size:13px; margin-top:4px; }
   .empty { color:var(--muted); padding:40px; text-align:center; border:1px dashed var(--line); border-radius:10px; background:#fff; }
 </style>
@@ -109,7 +116,8 @@
 
   <!-- Patient information -->
   <section class="card" id="piCard" style="display:none">
-    <h2>Patient information <small>from CRUK's drug A–Z, opens in a new tab</small></h2>
+    <h2>Patient information <small>from CRUK's drug A–Z</small></h2>
+    <div class="note" style="margin-top:0">Tick a page to add it after the consent form, so one print gives the patient everything. Ticking also ticks the form's "Information leaflet" box.</div>
     <div id="piList"></div>
   </section>
 
@@ -501,7 +509,7 @@ let loadNote = '';
 async function loadFile(f, note = '') {
   loadNote = note;
   srcBytes = new Uint8Array(await f.arrayBuffer()); srcName = f.name.replace(/\.pdf$/i, '');
-  marks.clear(); texts.clear();
+  marks.clear(); texts.clear(); piSel.clear(); piTicked = false;
   try { ({layout, meta} = await analyse(srcBytes.slice())); }
   catch (err) { $('formmeta').innerHTML = `<div class="msg bad">Couldn't read this PDF: ${esc(err.message)}</div>`; layout = null; return; }
   // remember the version last used, so an update is pointed out
@@ -510,6 +518,7 @@ async function loadFile(f, note = '') {
     if (prev && prev !== meta.version) loadNote += `<div class="msg warn">This form has been updated since you last used it (version ${esc(prev)} → ${esc(meta.version)}).</div>`;
     S.seen[meta.regimen] = meta.version; save();
   }
+  layout.leaflet = layout.boxes.findIndex(b => /^☐ Information leaflet/i.test(b.label));
   if (S.autoTick) tickAll(true);
   showMeta(); $('toolbar').style.display = ''; $('pages').innerHTML = ''; schedule(0);
   showPatientInfo(meta.regimen);
@@ -543,7 +552,7 @@ function buildLines(items) {
 const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
 function footerMeta(p1) {
   const foot = p1.filter(l => l.y < 80).map(l => l.text).join(' | ');
-  const m = /Date of issue:\s*([A-Za-z]{3,4}-\d{2}).*?Version\s*([\w.]+).*?Review date:\s*([A-Za-z]{3,4}-\d{2})/.exec(foot);
+  const m = /Date of issue:\s*([A-Za-z]{3,4}-\d{2}).*?Version:?\s*([\w.]+?)[;,|\s].*?(?:Review date:\s*)?([A-Za-z]{3,4}-\d{2})/.exec(foot);
   const chk = p1.find(l => l.y < 80 && /latest version/i.test(l.text));
   const tl = chk && p1.find(l => l.y < chk.y - 3 && l.y > chk.y - 16 && Math.abs(l.x0 - chk.x0) < 10);
   const regimen = tl ? tl.text.replace(/\s*\d+\s*of\s*\d+$/, '').trim() : '';
@@ -769,6 +778,8 @@ async function fill() {
     }
     if (m === 2) for (const s of b.segs) pg.drawLine({start:{x:s.x0 - 1, y:s.y + 3.6}, end:{x:s.x1 + 1, y:s.y + 3.6}, thickness:0.9, color:ink});
   });
+  // ticked CRUK patient information, as extra pages after the form
+  for (const p of piPicked()) await piRender(doc, p);
   return doc.save();
 }
 
@@ -780,10 +791,11 @@ async function refresh() {
   if (rendering) { again = true; return; } rendering = true;
   try {
     lastOut = await fill(); $('dl').disabled = $('print').disabled = false; $('status').innerHTML = '';
-    await renderPages(lastOut.slice());
+    const nPages = await renderPages(lastOut.slice());
     const t = [...marks.values()].filter(m => m === 1).length, x = [...marks.values()].filter(m => m === 2).length;
     updateTickAllLabel();
-    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, texts.size && `${texts.size} typed`].filter(Boolean).join(' · ');
+    const extra = nPages - meta.sizes.length;
+    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, texts.size && `${texts.size} typed`, extra && `+ ${extra} pages of patient information`].filter(Boolean).join(' · ');
   } catch (err) { $('status').innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; }
   rendering = false; if (again) { again = false; refresh(); }
 }
@@ -804,17 +816,17 @@ async function renderPages(bytes) {
     await p.render({canvasContext:off.getContext('2d'), viewport:vp}).promise;
     const cv = cvs[n - 1]; cv.width = vp.width; cv.height = vp.height; cv.getContext('2d').drawImage(off, 0, 0);
   }
-  doc.destroy();
+  const n = doc.numPages; doc.destroy(); return n;
 }
-function pt(e) { const cv = e.currentTarget, pi = +cv.dataset.page, r = cv.getBoundingClientRect(); const [W, H] = meta.sizes[pi];
+function pt(e) { const cv = e.currentTarget, pi = +cv.dataset.page, r = cv.getBoundingClientRect(); if (!meta.sizes[pi]) return null; const [W, H] = meta.sizes[pi];
   return {pi, x:(e.clientX - r.left) / r.width * W, y:H - (e.clientY - r.top) / r.height * H}; }
 function blankAt(e) {
-  const {pi, x, y} = pt(e);
+  const q = pt(e); if (!q) return -1; const {pi, x, y} = q;
   const j = layout.blanks.findIndex(b => b.page === pi && x >= b.x0 - 2 && x <= b.x1 + 2 && y >= b.y - 3 && y <= b.y + 12);
   return j < 0 ? -1 : (layout.owner && layout.owner.has(j) ? layout.owner.get(j) : j);
 }
 function boxAt(e) {
-  const {pi, x, y} = pt(e);
+  const q = pt(e); if (!q) return -1; const {pi, x, y} = q;
   let best = -1, bd = 1e9;
   layout.boxes.forEach((b, i) => { if (b.page !== pi) return; const cx = b.x + b.size * 0.5, cy = b.y + b.size * 0.4; const d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = i; } });
   return bd < 10 ? best : -1;
@@ -822,7 +834,7 @@ function boxAt(e) {
 function onCanvasMove(e) { const box = boxAt(e) >= 0; e.currentTarget.classList.toggle('hot', box); e.currentTarget.classList.toggle('txt', !box && blankAt(e) >= 0); }
 function onCanvasClick(e) {
   const i = boxAt(e);
-  if (i >= 0) { const s = (marks.get(i) || 0) + 1; if (s > 2) marks.delete(i); else marks.set(i, s); schedule(0); return; }
+  if (i >= 0) { if (i === layout.leaflet) piTicked = false; const s = (marks.get(i) || 0) + 1; if (s > 2) marks.delete(i); else marks.set(i, s); schedule(0); return; }
   const j = blankAt(e); if (j >= 0) openEditor(e.currentTarget, j);
 }
 function openEditor(cv, i) {
@@ -837,7 +849,7 @@ function openEditor(cv, i) {
   inp.addEventListener('blur', () => inp.commit());
   cv.parentElement.appendChild(inp); inp.focus(); editor = inp;
 }
-$('clearMarks').addEventListener('click', () => { if ((marks.size || texts.size) && !confirm('Clear all ticks, strike-throughs and typed text?')) return; marks.clear(); texts.clear(); schedule(0); });
+$('clearMarks').addEventListener('click', () => { if ((marks.size || texts.size) && !confirm('Clear all ticks, strike-throughs and typed text?')) return; marks.clear(); texts.clear(); piTicked = false; schedule(0); });
 
 // ================= tick them all =================
 function tickAll(force) {
@@ -931,10 +943,115 @@ async function showPatientInfo(regimen) {
   if (!entries.length) { box.innerHTML = `<div class="note">Couldn't reach CRUK. <a href="${PI_URL}" target="_blank" rel="noopener">Open the drug A–Z</a></div>`; return; }
   const m = piMatch(regimen, entries);
   box.innerHTML = '';
-  m.pages.forEach(p => { const a = document.createElement('a'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = p.title + ' ↗'; box.appendChild(a); });
+  m.pages.forEach(p => {
+    const row = document.createElement('div'); row.className = 'pi';
+    row.innerHTML = `<label><input type="checkbox"> <span>${esc(p.title)}</span></label><span class="st"></span><a href="${esc(p.url)}" target="_blank" rel="noopener">open ↗</a>`;
+    const cb = row.querySelector('input'), st = row.querySelector('.st');
+    cb.addEventListener('change', () => piToggle(p, cb, st));
+    box.appendChild(row);
+  });
   const miss = document.createElement('div'); miss.className = 'miss';
   miss.innerHTML = (m.missing.length ? `No CRUK page found for: ${m.missing.map(esc).join(', ')}. ` : '') + `Check these match the regimen, or browse <a href="${PI_URL}" target="_blank" rel="noopener" style="display:inline">CRUK's drug A–Z</a>.`;
   box.appendChild(miss);
+}
+
+// ---- adding ticked pages to the PDF ----
+const piSel = new Map();     // url -> {title, url, blocks}
+const piPages = new Map();   // url -> extracted blocks (kept while the page is open)
+let piTicked = false;        // the "Information leaflet" box was ticked by us, so we may untick it
+const piPicked = () => [...piSel.values()].filter(p => p.blocks);
+async function piToggle(p, cb, st) {
+  if (!cb.checked) { piSel.delete(p.url); st.textContent = ''; piSyncLeaflet(); schedule(0); return; }
+  const entry = {title:p.title, url:p.url, blocks:null}; piSel.set(p.url, entry);
+  st.className = 'st'; st.textContent = 'fetching…';
+  try {
+    if (!piPages.has(p.url)) {
+      const r = await fetch(p.url, {cache:'no-cache'}); if (!r.ok) throw new Error('CRUK returned ' + r.status);
+      piPages.set(p.url, piExtract(await r.text()));
+    }
+    if (piSel.get(p.url) !== entry) return;   // unticked (or the form changed) while fetching
+    entry.blocks = piPages.get(p.url); st.textContent = '';
+  } catch (err) {
+    piSel.delete(p.url); cb.checked = false; st.className = 'st bad'; st.textContent = "couldn't fetch: use open ↗ and print it from there";
+  }
+  piSyncLeaflet(); schedule(0);
+}
+function piSyncLeaflet() {
+  const i = layout ? layout.leaflet : -1; if (i == null || i < 0) return;
+  if (piSel.size) { if (!marks.has(i)) { marks.set(i, 1); piTicked = true; } }
+  else if (piTicked && marks.get(i) === 1) { marks.delete(i); piTicked = false; }
+}
+// the patient-facing text of a CRUK drug page: title to "More information", without menus, links and page furniture
+function piExtract(html) {
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  d.querySelectorAll('script,style,noscript,svg,nav,header,footer,aside,form,iframe,template,[hidden]').forEach(e => e.remove());
+  d.querySelectorAll('button').forEach(e => { if (!e.closest('p,li,h1,h2,h3,h4')) e.remove(); });   // glossary words are buttons inside sentences: keep those
+  const h1 = d.querySelector('h1'); if (!h1) throw new Error('page layout changed');
+  const clean = t => t.replace(/[​-‍﻿]/g, '').replace(/\s+/g, ' ').trim();
+  const STOP = /^(references|related links|mental health and cancer|help and support|find a clinical trial)\b/i;
+  const out = [{t:'h1', s:clean(h1.textContent)}]; let on = false;
+  for (const el of d.body.querySelectorAll('h1,h2,h3,h4,p,li')) {
+    if (el === h1) { on = true; continue; }
+    if (!on) continue;
+    const tag = el.tagName.toLowerCase(), s = clean(el.textContent);
+    if (!s) continue;
+    if (tag[0] === 'h' && STOP.test(s)) break;
+    const links = el.querySelectorAll('a'); if (tag === 'p' && links.length === 1 && clean(links[0].textContent) === s) continue;   // "Read more about…" web links
+    if (el.parentElement.closest('li') || (tag === 'p' && el.closest('li'))) continue;   // already part of its list item
+    if (tag === 'li') { const ol = el.parentElement.tagName === 'OL'; out.push({t:'li', s, n:ol ? [...el.parentElement.children].indexOf(el) + 1 : 0}); continue; }
+    // the page's opening summary is marked up as a heading: print it as a lead paragraph
+    out.push({t:tag[0] === 'h' && s.length > 90 ? 'lead' : tag, s});
+  }
+  if (out.length < 5) throw new Error('page layout changed');
+  return out;
+}
+async function piRender(doc, p) {
+  const {StandardFonts, rgb} = PDFLib;
+  const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28, H = 841.89, M = 56, TOP = H - 64, BOT = 64, maxW = W - 2 * M;
+  const navy = rgb(0.09, 0.16, 0.36), grey = rgb(0.35, 0.35, 0.4), black = rgb(0.1, 0.1, 0.1);
+  const ok = new Map(), FIX = {'‑':'-', '‐':'-', '−':'-', '≤':'<=', '≥':'>=', ' ':' ', ' ':' ', ' ':' ', '→':'->'};
+  const safe = t => [...t].map(c => {   // keep what the standard font can draw
+    if (FIX[c]) return FIX[c];
+    if (!ok.has(c)) { try { font.widthOfTextAtSize(c, 10); bold.widthOfTextAtSize(c, 10); ok.set(c, true); } catch { ok.set(c, false); } }
+    return ok.get(c) ? c : (c.normalize('NFKD').replace(/[^\x20-\x7e]/g, '') || '');
+  }).join('');
+  const lines = (t, f, size, w) => {
+    const out = []; let cur = '';
+    for (const word of t.split(' ')) { const n = cur ? cur + ' ' + word : word; if (!cur || f.widthOfTextAtSize(n, size) <= w) cur = n; else { out.push(cur); cur = word; } }
+    if (cur) out.push(cur); return out;
+  };
+  const STY = {h1:[bold, 18, navy, 0, 10], lead:[font, 11.5, black, 0, 10], h2:[bold, 13.5, navy, 14, 6], h3:[bold, 11.5, navy, 10, 4], h4:[bold, 10.5, navy, 8, 3], p:[font, 10, black, 0, 6], li:[font, 10, black, 0, 3]};
+  const today = new Date().toLocaleDateString('en-GB');
+  const pages = []; let pg = null, y = 0;
+  const newPage = () => { pg = doc.addPage([W, H]); pages.push(pg); y = TOP; };
+  newPage();
+  let prev = null;
+  for (const b of p.blocks) {
+    const [f, size, color, before, after] = STY[b.t] || STY.p, lh = size * 1.32;
+    const ind = b.t === 'li' ? 16 : 0;
+    const ls = lines(safe(b.s), f, size, maxW - ind);
+    const gap = (prev === 'li' && b.t !== 'li' ? 4 : 0) + (y === TOP ? 0 : before);
+    const keep = b.t[0] === 'h' ? ls.length * lh + 2 * 13 : Math.min(ls.length, 2) * lh;   // headings stay with what follows
+    if (y - gap - keep < BOT) newPage(); else y -= gap;
+    ls.forEach((t, k) => {
+      if (y - lh < BOT) newPage();
+      y -= lh;
+      if (b.t === 'li' && k === 0) pg.drawText(b.n ? b.n + '.' : '•', {x:M + 4, y:y + 2, size, font, color});
+      pg.drawText(t, {x:M + ind, y:y + 2, size, font:f, color});
+    });
+    y -= after; prev = b.t;
+  }
+  const src = p.url.replace(/^https?:\/\/(www\.)?/, '');
+  pages.forEach((pg, k) => {
+    pg.drawText(safe('Patient information from Cancer Research UK: ' + p.title), {x:M, y:H - 38, size:8.5, font:bold, color:grey});
+    pg.drawLine({start:{x:M, y:H - 44}, end:{x:W - M, y:H - 44}, thickness:0.5, color:grey});
+    pg.drawLine({start:{x:M, y:44}, end:{x:W - M, y:44}, thickness:0.5, color:grey});
+    pg.drawText(safe(src), {x:M, y:32, size:7.5, font, color:grey});
+    pg.drawText(`Printed ${today}. Check the website for the latest version.`, {x:M, y:22, size:7.5, font, color:grey});
+    const pn = `Page ${k + 1} of ${pages.length}`;
+    pg.drawText(pn, {x:W - M - font.widthOfTextAtSize(pn, 7.5), y:32, size:7.5, font, color:grey});
+  });
 }
 
 // ================= CRUK picker =================
