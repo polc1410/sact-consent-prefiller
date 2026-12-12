@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>SACT consent pre-filler</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dde5; --bg:#f6f7f9; --accent:#1f4e8c; --accentbg:#eef3fa; --warn:#9a5b00; --warnbg:#fff4e0; --bad:#a1262b; --badbg:#fdecec; --ok:#1d6b3a; --okbg:#e8f5ec; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:16px 24px 6px; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  header p { margin:0; color:var(--muted); font-size:14px; }
+  main { display:grid; grid-template-columns:minmax(360px,450px) 1fr; gap:20px; padding:10px 24px 40px; align-items:start; }
+  @media (max-width:950px){ main{grid-template-columns:1fr;} }
+  section.card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  h2 { font-size:15px; margin:0 0 8px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  h2 small { font-weight:400; color:var(--muted); font-size:12.5px; text-align:right; }
+  label { display:block; font-size:13px; color:var(--muted); margin:8px 0 3px; }
+  input[type=text], input[type=date], input[type=search], textarea, select { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; font:inherit; color:var(--ink); background:#fff; }
+  textarea { resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .drop { border:2px dashed #b8c0cf; border-radius:10px; padding:14px; text-align:center; cursor:pointer; background:#fbfcfd; font-size:14px; }
+  .drop.over { border-color:var(--accent); background:var(--accentbg); }
+  .drop b { color:var(--accent); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; margin:2px 4px 2px 0; background:#eef1f5; white-space:nowrap; }
+  .pill.bad { background:var(--badbg); color:var(--bad); } .pill.warn { background:var(--warnbg); color:var(--warn); }
+  .msg { padding:7px 10px; border-radius:6px; font-size:13.5px; margin-top:8px; }
+  .msg.warn { background:var(--warnbg); color:var(--warn); } .msg.bad { background:var(--badbg); color:var(--bad); } .msg.ok { background:var(--okbg); color:var(--ok); }
+  button { font:inherit; border-radius:6px; border:1px solid var(--line); background:#fff; padding:6px 12px; cursor:pointer; color:var(--ink); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .check { display:flex; gap:8px; align-items:center; color:var(--ink); font-size:14px; margin-top:8px; }
+  .check input { margin:0; }
+  details summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  .note { font-size:12.5px; color:var(--muted); margin-top:6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips label { margin:0; display:flex; align-items:center; gap:6px; padding:5px 10px; border:1px solid var(--line); border-radius:99px; color:var(--ink); font-size:14px; cursor:pointer; }
+  .chips label:has(input:checked) { border-color:var(--accent); background:var(--accentbg); }
+  .chips input { margin:0; }
+  #lib { max-height:260px; overflow:auto; margin-top:8px; border:1px solid var(--line); border-radius:6px; display:none; }
+  #lib div.item { padding:6px 9px; border-bottom:1px solid var(--line); cursor:pointer; font-size:14px; }
+  #lib div.item:hover { background:var(--accentbg); }
+  #lib div.item.sel { background:var(--accentbg); box-shadow:inset 3px 0 var(--accent); }
+  #lib .fn { color:var(--muted); font-size:12px; }
+  dialog#cruk { width:min(760px, 94vw); max-height:86vh; border:1px solid var(--line); border-radius:12px; padding:0; box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  dialog#cruk::backdrop { background:rgba(20,30,50,.35); }
+  .dlg-head { padding:14px 16px 10px; border-bottom:1px solid var(--line); display:grid; gap:8px; }
+  .dlg-head .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .dlg-head h2 { margin:0; }
+  .dlg-head .ctl { display:grid; grid-template-columns:1fr 240px; gap:8px; }
+  #crukList { overflow:auto; max-height:calc(86vh - 150px); }
+  #crukList .grp { padding:8px 16px 4px; font-size:12.5px; font-weight:600; color:var(--muted); background:#fafbfc; border-bottom:1px solid var(--line); position:sticky; top:0; }
+  #crukList .it { display:flex; align-items:center; gap:10px; padding:7px 16px; border-bottom:1px solid #eef0f3; cursor:pointer; font-size:14.5px; }
+  #crukList .it:hover, #crukList .it.kb { background:var(--accentbg); }
+  #crukList .it small { color:var(--muted); margin-left:auto; font-size:12px; white-space:nowrap; }
+  #crukList .star { border:0; background:none; padding:0 2px; font-size:17px; color:#c3c8d2; cursor:pointer; line-height:1; }
+  #crukList .star.on { color:#d39a00; }
+  #crukStatus { padding:8px 16px; font-size:13px; color:var(--muted); border-top:1px solid var(--line); }
+  .parsed { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; margin-top:6px; }
+  .parsed label { margin:2px 0 1px; }
+  .nhsflag { font-size:12px; margin-left:4px; }
+  .edit-list .er { display:grid; gap:6px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  .edit-list .er.o { grid-template-columns:1fr 1.4fr auto; } .edit-list .er.u { grid-template-columns:1fr 1fr; }
+  .edit-list .er.u .full { grid-column:1/-1; display:flex; gap:6px; }
+  .rightcol { position:sticky; top:10px; }
+  .toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:14px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:7px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; padding:5px 12px; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  #pages { max-height:calc(100vh - 90px); overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:4px; }
+  #pages figure { margin:0; background:#fff; border:1px solid var(--line); border-radius:8px; padding:6px; }
+  #pages canvas { width:100%; height:auto; display:block; }
+  #pages canvas.hot { cursor:pointer; }
+  #pages figure { position:relative; }
+  #pages canvas.txt { cursor:text; }
+  .typer { position:absolute; border:1px solid var(--accent); background:#fffdf0; padding:0 3px; font-family:Helvetica,Arial,sans-serif; color:#0d2673; border-radius:2px; box-shadow:0 1px 4px rgba(0,0,0,.15); outline:none; }
+  .hint { color:var(--muted); font-size:13.5px; }
+  .toolbar .row2 { display:flex; gap:10px; align-items:center; flex-wrap:wrap; width:100%; }
+  #piList a { display:block; padding:5px 0; color:var(--accent); font-size:14.5px; }
+  #piList .miss { color:var(--muted); font-size:13px; margin-top:4px; }
+  .empty { color:var(--muted); padding:40px; text-align:center; border:1px dashed var(--line); border-radius:10px; background:#fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SACT consent pre-filler</h1>
+  <p>For the CRUK national SACT consent forms. Runs entirely in this browser. It only ever downloads forms from CRUK: nothing is uploaded, and patient details are never saved.</p>
+</header>
+<main>
+<div>
+  <!-- 1. Form -->
+  <section class="card">
+    <h2>1. Consent form <small>straight from cruk.org/sact_consent, so always the current version</small></h2>
+    <div class="actions">
+      <button class="primary" id="openCruk">Browse CRUK forms…</button>
+      <button id="pickFolder">Choose forms folder…</button>
+      <button id="reconnect" style="display:none"></button>
+      <input type="file" id="folderInput" webkitdirectory multiple hidden>
+    </div>
+    <input type="search" id="libSearch" placeholder="Search regimens…" style="display:none;margin-top:8px">
+    <div id="lib"></div>
+    <div id="libStatus" class="note"></div>
+    <div class="drop" id="drop" style="margin-top:10px"><b>…or drop a single PDF here</b> (or click)</div>
+    <input type="file" id="file" accept="application/pdf" hidden>
+    <div id="formmeta"></div>
+  </section>
+
+  <!-- Patient information -->
+  <section class="card" id="piCard" style="display:none">
+    <h2>Patient information <small>from CRUK's drug A–Z, opens in a new tab</small></h2>
+    <div id="piList"></div>
+  </section>
+
+  <!-- 2. Team -->
+  <section class="card">
+    <h2>2. Consent team <small>printed side by side under Responsible consultant</small></h2>
+    <div class="note" style="margin:0 0 6px">Me: <b id="meLabel"></b> · Oncologist:</div>
+    <div class="chips" id="oncs"></div>
+    <label for="unit">Chemo unit</label>
+    <select id="unit"></select>
+    <div class="note" id="unitNote"></div>
+  </section>
+
+  <!-- 3. Patient -->
+  <section class="card">
+    <h2>3. Patient <small>optional · leave blank if you use a label</small></h2>
+    <label class="check" style="margin-top:0"><input type="checkbox" id="clipAuto"> Fill in from the clipboard when I come back to this tab</label>
+    <div class="note" style="margin-top:2px">Copy the patient banner in the EPR, then switch back here. Only used if it contains a valid NHS number; never saved.</div>
+    <div id="clipBanner"></div>
+    <div style="display:flex;justify-content:space-between;align-items:end;margin-top:8px"><label for="epr" style="margin:0">From EPR (paste here, or)</label><button id="clipNow" style="padding:3px 10px;font-size:13px">Paste from clipboard</button></div>
+    <textarea id="epr" rows="3" placeholder="Paste the patient banner or demographics here" autocomplete="off"></textarea>
+    <div class="parsed">
+      <div><label for="pSurname">Surname</label><input type="text" id="pSurname" autocomplete="off"></div>
+      <div><label for="pFirst">First name(s)</label><input type="text" id="pFirst" autocomplete="off"></div>
+      <div><label for="pDob">Date of birth</label><input type="text" id="pDob" placeholder="dd/mm/yyyy" autocomplete="off"></div>
+      <div><label for="pNhs">NHS number <span id="nhsFlag" class="nhsflag"></span></label><input type="text" id="pNhs" autocomplete="off"></div>
+    </div>
+    <label for="pSpecial">Special requirements / other info (wraps over the 4 lines on p1)</label>
+    <textarea id="pSpecial" rows="3" autocomplete="off" placeholder="e.g. Ht 165 cm, Wt 70 kg. Treatment planned w/c 12/01"></textarea>
+    <label class="check"><input type="checkbox" id="pLabels" checked> Also print patient ID in the label box on pages 2–6</label>
+  </section>
+
+  <!-- 4. My section -->
+  <section class="card">
+    <h2>4. My section (p4)</h2>
+    <label class="check" style="margin-top:0"><input type="checkbox" id="mDateOn" checked> Date it <input type="date" id="mDate" style="width:auto;margin-left:6px"></label>
+    <label class="check"><input type="checkbox" id="mSigBox" checked> Add a "sign here" box for my digital ID on the Signed line</label>
+    <div class="note">Sign the downloaded PDF in Adobe with your digital ID. Signing seals it: ticks and text can't then be changed without the signature showing as invalid.</div>
+  </section>
+
+  <!-- Output -->
+  <section class="card">
+    <div class="actions">
+      <button class="primary" id="dl" disabled>Download PDF</button>
+      <button id="print" disabled>Open to print</button>
+      <button id="newPt">New patient</button>
+    </div>
+    <div id="status"></div>
+    <div class="note">"New patient" clears patient details, ticks, strike-throughs and typed text. They're also cleared when you load another form.</div>
+  </section>
+
+  <!-- Settings -->
+  <section class="card">
+    <details id="settingsBox">
+      <summary>Settings (saved on this computer)</summary>
+      <div class="row">
+        <div><label for="sName">My name (PRINT)</label><input type="text" id="sName"></div>
+        <div><label for="sTitle">My job title</label><input type="text" id="sTitle"></div>
+      </div>
+      <h2 style="margin-top:14px">Oncologists</h2>
+      <div class="edit-list" id="oncEdit"></div>
+      <button id="oncAdd">Add oncologist</button>
+      <h2 style="margin-top:14px">Chemo units <small>name · Trust (2nd line of hospital box) · p5 contact (optional)</small></h2>
+      <div class="edit-list" id="unitEdit"></div>
+      <button id="unitAdd">Add unit</button>
+      <div class="actions" style="margin-top:14px">
+        <button id="exportS">Export settings</button>
+        <button id="importS">Import settings</button>
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </div>
+      <div class="note">Settings stay in this browser on this computer. Use Export/Import to copy them to another PC.</div>
+    </details>
+  </section>
+</div>
+
+<div class="rightcol">
+  <div class="toolbar" id="toolbar" style="display:none">
+    <span class="hint"><b>Boxes:</b> click once to tick, twice to strike through, three times to clear. <b>Blank lines:</b> click to type, Enter to finish.</span>
+    <button id="clearMarks">Clear ticks &amp; typing</button>
+    <div class="row2">
+      <button id="tickAll" class="primary">✓ I've discussed all the side effects and practicalities: tick them all</button>
+      <label class="check" style="margin:0"><input type="checkbox" id="autoTick"> Do this automatically for every form</label>
+    </div>
+    <span class="note" id="markCount" style="margin:0"></span>
+  </div>
+  <div id="pages"><div class="empty">Choose a consent form to see it here. Then click boxes to tick or strike them through, and blank lines to type on them.</div></div>
+</div>
+</main>
+<footer style="padding:0 24px 24px;color:var(--muted);font-size:12.5px">
+  SACT consent pre-filler · © 2026 Calum Polwart · free for noncommercial use, including all NHS use, under the PolyForm Noncommercial License 1.0.0 ·
+  <a href="https://github.com/polc1410/sact-consent-prefiller" target="_blank" rel="noopener">source, updates and requests</a> ·
+  not produced or endorsed by Cancer Research UK; consent forms © Cancer Research UK / Guy's and St Thomas' NHS Foundation Trust
+</footer>
+
+<dialog id="cruk">
+  <div class="dlg-head">
+    <div class="top"><h2>CRUK SACT consent forms</h2><div class="actions"><button id="crukRefresh" title="Reload the list from CRUK">Refresh</button><button id="crukClose">Close</button></div></div>
+    <div class="ctl"><input type="search" id="crukSearch" placeholder="Search, e.g. capox, pembro breast…" autocomplete="off"><select id="crukGroup"></select></div>
+  </div>
+  <div id="crukList"></div>
+  <div id="crukStatus"></div>
+</dialog>
+<script>/*PDFLIB*/</script>
+<script>/*PDFJS*/</script>
+<script type="text/plain" id="pdfworker">/*PDFWORKER*/</script>
+<script>
+(() => {
+'use strict';
+pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([document.getElementById('pdfworker').textContent], {type:'text/javascript'}));
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+// ================= settings =================
+const STORE = 'sactConsentPrefill.v2';
+const CLIN = 'Consultant Clinical Oncologist', MED = 'Consultant Medical Oncologist';
+// DEFAULTS-START
+const DEFAULTS = {
+  name:'', title:'',
+  oncologists:[], lastOnc:-1,
+  units:[], lastUnit:-1,
+  favs:[], crukGroup:'', seen:{}, autoTick:false, clipAuto:true
+};
+// DEFAULTS-END
+let S = Object.assign(structuredClone(DEFAULTS), JSON.parse(localStorage.getItem(STORE) || '{}'));
+const save = () => { localStorage.setItem(STORE, JSON.stringify(S)); };
+
+function bindS(id, key) { const el = $(id); el.value = S[key] || ''; el.addEventListener('input', () => { S[key] = el.value; save(); $('meLabel').textContent = S.name ? `${S.name}, ${S.title}` : '(set your name in Settings)'; schedule(); }); }
+bindS('sName','name'); bindS('sTitle','title');
+$('meLabel').textContent = S.name ? `${S.name}, ${S.title}` : '(set your name in Settings)';
+
+function renderOncs() {
+  const box = $('oncs'); box.innerHTML = '';
+  const add = (i, text) => {
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="radio" name="onc" value="${i}"><span></span>`;
+    l.querySelector('span').textContent = text;
+    const r = l.querySelector('input'); r.checked = S.lastOnc === i;
+    r.addEventListener('change', () => { S.lastOnc = i; save(); schedule(); });
+    if (i >= 0) l.title = S.oncologists[i].title;
+    box.appendChild(l);
+  };
+  S.oncologists.forEach((o, i) => add(i, o.name));
+  add(-1, S.oncologists.length ? 'None' : 'None yet: add oncologists in Settings');
+  // settings editor
+  const ed = $('oncEdit'); ed.innerHTML = '';
+  S.oncologists.forEach((o, i) => {
+    const r = document.createElement('div'); r.className = 'er o';
+    r.innerHTML = `<input type="text" aria-label="Name"><select aria-label="Job title"><option>${CLIN}</option><option>${MED}</option><option value="__other">Other…</option></select><button title="Remove">×</button>`;
+    const [n, t] = r.querySelectorAll('input,select'); n.value = o.name;
+    if ([CLIN, MED].includes(o.title)) t.value = o.title; else { const op = new Option(o.title, o.title, true, true); t.insertBefore(op, t.lastChild); }
+    n.addEventListener('change', () => { o.name = n.value.trim(); save(); renderOncs(); schedule(); });
+    t.addEventListener('change', () => { if (t.value === '__other') { const v = prompt('Job title'); if (v) o.title = v.trim(); } else o.title = t.value; save(); renderOncs(); schedule(); });
+    r.querySelector('button').addEventListener('click', () => { if (!confirm(`Remove ${o.name}?`)) return; S.oncologists.splice(i, 1); if (S.lastOnc >= S.oncologists.length) S.lastOnc = -1; save(); renderOncs(); schedule(); });
+    ed.appendChild(r);
+  });
+}
+$('oncAdd').addEventListener('click', () => { S.oncologists.push({name:'Dr ', title:CLIN}); save(); renderOncs(); });
+
+function renderUnits() {
+  const sel = $('unit'); sel.innerHTML = '';
+  S.units.forEach((u, i) => sel.add(new Option(u.name, i, false, S.lastUnit === i)));
+  sel.add(new Option('— none (handwrite) —', -1, false, S.lastUnit === -1));
+  const u = S.units[S.lastUnit];
+  $('unitNote').textContent = u && !u.trust ? 'Trust name not set for this unit yet (Settings). The p5 contact line is left blank unless you add one.' : '';
+  const ed = $('unitEdit'); ed.innerHTML = '';
+  S.units.forEach((u, i) => {
+    const r = document.createElement('div'); r.className = 'er u';
+    r.innerHTML = `<input type="text" placeholder="Hospital / unit name"><input type="text" placeholder="NHS Trust"><div class="full"><input type="text" placeholder="p5 contact (optional, leave blank to leave the line empty)"><button title="Remove">×</button></div>`;
+    const [n, t, c] = r.querySelectorAll('input');
+    n.value = u.name; t.value = u.trust; c.value = u.contact;
+    n.addEventListener('change', () => { u.name = n.value.trim(); save(); renderUnits(); schedule(); });
+    t.addEventListener('change', () => { u.trust = t.value.trim(); save(); renderUnits(); schedule(); });
+    c.addEventListener('change', () => { u.contact = c.value.trim(); save(); renderUnits(); schedule(); });
+    r.querySelector('button').addEventListener('click', () => { if (!confirm(`Remove ${u.name}?`)) return; S.units.splice(i, 1); if (S.lastUnit >= S.units.length) S.lastUnit = -1; save(); renderUnits(); schedule(); });
+    ed.appendChild(r);
+  });
+}
+$('unit').addEventListener('change', () => { S.lastUnit = +$('unit').value; save(); renderUnits(); schedule(); });
+$('unitAdd').addEventListener('click', () => { S.units.push({name:'New unit', trust:'', contact:''}); save(); renderUnits(); });
+renderOncs(); renderUnits();
+if (!S.name || !S.oncologists.length || !S.units.length) $('settingsBox').open = true;
+
+$('exportS').addEventListener('click', () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type:'application/json'}));
+  a.download = 'sact-consent-settings.json'; a.click();
+});
+$('importS').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', async e => {
+  try { const j = JSON.parse(await e.target.files[0].text()); S = Object.assign(structuredClone(DEFAULTS), j); save(); location.reload(); }
+  catch { alert("That file doesn't look like exported settings."); }
+});
+
+$('mDate').value = new Date().toISOString().slice(0,10);
+['pSurname','pFirst','pDob','pNhs','pSpecial','mDate'].forEach(id => $(id).addEventListener('input', schedule));
+['pLabels','mDateOn','mSigBox'].forEach(id => $(id).addEventListener('change', schedule));
+$('pNhs').addEventListener('input', flagNhs);
+
+// ================= EPR paste parsing =================
+// Best-guess parser; to be tuned to the EPR's actual format.
+const MONTHS = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
+const DATE_RE = /\b(\d{1,2})[\/.\- ]([A-Za-z]{3,9}|\d{1,2})[\/.\- ](\d{4}|\d{2})\b/;
+function normDate(m) {
+  let [, d, mo, y] = m; mo = isNaN(mo) ? MONTHS[mo.slice(0,4).toLowerCase()] || MONTHS[mo.slice(0,3).toLowerCase()] : +mo;
+  if (!mo || mo > 12 || +d > 31) return null;
+  if (y.length === 2) y = (+y > (new Date().getFullYear() % 100) ? '19' : '20') + y;
+  return `${String(d).padStart(2,'0')}/${String(mo).padStart(2,'0')}/${y}`;
+}
+function nhsValid(n) {
+  const d = n.replace(/\D/g, ''); if (d.length !== 10) return false;
+  let s = 0; for (let i = 0; i < 9; i++) s += +d[i] * (10 - i);
+  let c = 11 - (s % 11); if (c === 11) c = 0; return c !== 10 && c === +d[9];
+}
+const fmtNhs = n => { const d = n.replace(/\D/g,''); return d.length === 10 ? `${d.slice(0,3)} ${d.slice(3,6)} ${d.slice(6)}` : n; };
+function flagNhs() {
+  const v = $('pNhs').value.trim(); const f = $('nhsFlag');
+  if (!v) { f.textContent = ''; return; }
+  f.textContent = nhsValid(v) ? '✓ valid' : '⚠ check digit fails'; f.style.color = nhsValid(v) ? 'var(--ok)' : 'var(--bad)';
+}
+function parseEpr(txt) {
+  const out = {}; const t = txt.replace(/\r/g, '');
+  // NHS number: prefer one labelled NHS, else any valid 10-digit number
+  const lab = /NHS\s*(?:No\.?|Number|#)?\s*[:\-]?\s*(\d{3}[\s-]?\d{3}[\s-]?\d{4})/i.exec(t);
+  if (lab) out.nhs = fmtNhs(lab[1]);
+  else { const all = t.match(/\b\d{3}[\s-]?\d{3}[\s-]?\d{4}\b/g) || []; const v = all.find(nhsValid); if (v) out.nhs = fmtNhs(v); }
+  // DOB: prefer labelled
+  const dl = new RegExp('(?:D\\.?O\\.?B\\.?|Date of birth|Born)\\s*[:\\-]?\\s*' + DATE_RE.source.slice(2), 'i').exec(t);
+  const dm = dl || DATE_RE.exec(t); if (dm) out.dob = normDate(dm) || '';
+  // Name
+  const strip = s => s.replace(/\((?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof)\.?\)/gi, '').replace(/\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof)\.?\s+/gi, '').trim();
+  let m = /Name\s*[:\-]\s*([^\n\t|]+)/i.exec(t);
+  let nameStr = m ? m[1] : null;
+  if (!nameStr) { m = /^\s*((?:Mr|Mrs|Ms|Miss|Mx|Dr)\.?\s+)?[A-Z][A-Z'\-]+(?:\s[A-Z][A-Z'\-]+)*\s*,\s*[A-Za-z'\- ]+/m.exec(t); if (m) nameStr = m[0]; }
+  if (!nameStr) {   // one-line banners: "Mr Alex SMITH  DOB 01/02/1960  NHS ..." -> the words before the first label or number
+    for (const raw of t.split('\n')) { const head = raw.split(/\b(?:D\.?O\.?B|Born|NHS|MRN|Hosp|Age|Gender|Sex|Address)\b|\d/i)[0].replace(/[:|,\-]+\s*$/, '').trim();
+      if (/^(?:(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof)\.?\s+)?[A-Za-z'\-]+(?:\s+[A-Za-z'\-]+){1,3}$/.test(head)) { nameStr = head; break; } }
+  }
+  if (nameStr) {
+    nameStr = strip(nameStr).replace(/\s{2,}.*/, '').replace(/\s*(?:DOB|NHS|Born|MRN|Hosp).*$/i, '');
+    if (nameStr.includes(',')) { const [a, b] = nameStr.split(','); out.surname = a.trim(); out.first = (b || '').trim(); }
+    else { const w = nameStr.split(/\s+/); const capIdx = w.findIndex(x => x.length > 1 && x === x.toUpperCase());
+      if (capIdx >= 0) { out.surname = w.splice(capIdx, 1)[0]; out.first = w.join(' '); } else { out.surname = w.pop(); out.first = w.join(' '); } }
+    const tc = s => s.toLowerCase().replace(/(^|[\s'\-])\p{L}/gu, c => c.toUpperCase());
+    out.first = tc(out.first || ''); out.surname = (out.surname || '').toUpperCase();
+  }
+  return out;
+}
+$('epr').addEventListener('input', () => {
+  const p = parseEpr($('epr').value);
+  $('pSurname').value = p.surname || ''; $('pFirst').value = p.first || '';
+  $('pDob').value = p.dob || ''; $('pNhs').value = p.nhs || '';
+  flagNhs(); schedule();
+});
+
+// ---- clipboard: copy in the EPR, switch back, and the details are filled in ----
+let lastClip = null, clipBusy = false;
+function clipMsg(html, cls = 'ok') { $('clipBanner').innerHTML = html ? `<div class="msg ${cls}">${html}</div>` : ''; }
+function applyClip(txt) {
+  clearPatient();
+  $('epr').value = txt; $('epr').dispatchEvent(new Event('input'));
+  clipMsg(`Filled in from the clipboard at ${new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})}. Please check the details.`);
+}
+async function checkClipboard(manual) {
+  if (clipBusy) return; clipBusy = true;
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) { if (manual) clipMsg("This browser can't read the clipboard. Paste into the box instead.", 'warn'); return; }
+    let txt;
+    try { txt = await navigator.clipboard.readText(); }
+    catch { if (manual) clipMsg("The browser didn't allow reading the clipboard. Allow it when asked (or in the address bar's site settings), or paste into the box instead.", 'warn'); return; }
+    if (!txt || (!manual && txt === lastClip)) return;     // nothing new since last time
+    lastClip = txt;
+    const p = parseEpr(txt);
+    if (!p.nhs || !nhsValid(p.nhs)) { if (manual) clipMsg('No valid NHS number found in what was copied.', 'warn'); return; }
+    const cur = $('pNhs').value.replace(/\D/g, '');
+    if (cur && cur === p.nhs.replace(/\D/g, '')) { if (manual) clipMsg('That patient is already filled in.'); return; }
+    if (cur || marks.size || texts.size) {
+      clipMsg(`The clipboard has a different patient: <b>${esc(p.surname || '')}${p.first ? ', ' + esc(p.first) : ''}</b> · NHS ${esc(p.nhs)}. <button id="clipYes" style="margin-left:6px">Switch patient</button> <button id="clipNo">Ignore</button><br><span style="font-size:12.5px">Switching clears the current patient's details, ticks and typing.</span>`, 'warn');
+      $('clipYes').onclick = () => applyClip(txt); $('clipNo').onclick = () => clipMsg('');
+      return;
+    }
+    applyClip(txt);
+  } finally { clipBusy = false; }
+}
+$('clipAuto').checked = !!S.clipAuto;
+$('clipAuto').addEventListener('change', () => { S.clipAuto = $('clipAuto').checked; save(); if (S.clipAuto) checkClipboard(false); });
+$('clipNow').addEventListener('click', () => checkClipboard(true));
+window.addEventListener('focus', () => { if (S.clipAuto) checkClipboard(false); });
+document.addEventListener('visibilitychange', () => { if (S.clipAuto && document.visibilityState === 'visible') checkClipboard(false); });
+
+function clearPatient() {
+  ['epr','pSurname','pFirst','pDob','pNhs','pSpecial'].forEach(id => $(id).value = ''); clipMsg('');
+  marks.clear(); texts.clear(); if (S.autoTick && layout) tickAll(true); flagNhs(); schedule();
+}
+$('newPt').addEventListener('click', clearPatient);
+
+// ================= form library =================
+const IDB = 'sactConsentPrefill', HKEY = 'formsFolder';
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open(IDB, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbGet = async k => { const db = await idb(); return new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); };
+const idbSet = async (k, v) => { const db = await idb(); return new Promise(res => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = res; }); };
+
+let library = []; let selectedLib = null;
+const hasFSA = 'showDirectoryPicker' in window;
+$('pickFolder').addEventListener('click', async () => {
+  if (hasFSA) {
+    try { const h = await showDirectoryPicker({id:'sactforms', mode:'read'}); try { await idbSet(HKEY, h); } catch {} await scanHandle(h); }
+    catch (e) { if (e.name !== 'AbortError') $('folderInput').click(); }
+  } else $('folderInput').click();
+});
+$('folderInput').addEventListener('change', e => scanFiles([...e.target.files].filter(f => /\.pdf$/i.test(f.name)), 'folder'));
+(async () => {
+  if (!hasFSA) return;
+  try { const h = await idbGet(HKEY); if (!h) return;
+    const b = $('reconnect'); b.style.display = ''; b.textContent = `Open “${h.name}”`; $('pickFolder').textContent = 'Change folder…';
+    b.addEventListener('click', async () => { if (await h.requestPermission({mode:'read'}) === 'granted') { b.style.display = 'none'; scanHandle(h); } });
+  } catch {}
+})();
+async function scanHandle(h) {
+  const files = [];
+  async function walk(dir, depth) { for await (const [n, e] of dir.entries()) { if (e.kind === 'file' && /\.pdf$/i.test(n)) files.push(await e.getFile()); else if (e.kind === 'directory' && depth < 2) await walk(e, depth + 1); } }
+  await walk(h, 0); scanFiles(files, h.name);
+}
+async function scanFiles(files, name) {
+  library = []; $('libStatus').textContent = `Reading ${files.length} forms…`;
+  for (const f of files) {
+    try { const doc = await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()), verbosity:0}).promise;
+      const lines = buildLines((await (await doc.getPage(1)).getTextContent()).items); const m = footerMeta(lines);
+      library.push({file:f, ...m}); doc.destroy(); }
+    catch { library.push({file:f, regimen:'', unreadable:true}); }
+  }
+  library.sort((a, b) => (a.regimen || a.file.name).localeCompare(b.regimen || b.file.name));
+  const over = library.filter(x => x.status === 'bad').length, soon = library.filter(x => x.status === 'warn').length;
+  $('libStatus').innerHTML = `${library.length} forms in “${esc(name)}”` + (over ? ` · <span class="pill bad">${over} past review date</span>` : '') + (soon ? ` <span class="pill warn">${soon} due for review soon</span>` : '');
+  $('libSearch').style.display = ''; $('lib').style.display = 'block'; renderLib(); $('libSearch').focus();
+}
+function renderLib() {
+  const q = $('libSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const box = $('lib'); box.innerHTML = '';
+  const hits = library.filter(x => q.every(w => ((x.regimen || '') + ' ' + x.file.name).toLowerCase().includes(w)));
+  for (const x of hits) {
+    const d = document.createElement('div'); d.className = 'item' + (x === selectedLib ? ' sel' : '');
+    d.innerHTML = `<div>${esc(x.regimen || x.file.name)} ${x.version ? `<span class="pill">v${esc(x.version)}</span>` : ''}${x.status === 'bad' ? '<span class="pill bad">review overdue</span>' : x.status === 'warn' ? '<span class="pill warn">review soon</span>' : ''}${x.unreadable ? '<span class="pill bad">unreadable</span>' : ''}</div><div class="fn">${esc(x.file.name)}</div>`;
+    d.addEventListener('click', () => { selectedLib = x; renderLib(); loadFile(x.file); });
+    box.appendChild(d);
+  }
+  if (!hits.length) box.innerHTML = '<div class="item note">No matches</div>';
+}
+$('libSearch').addEventListener('input', renderLib);
+$('libSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('lib').querySelector('.item'); f && f.click(); } });
+
+// ================= loading & analysing a form =================
+let srcBytes = null, srcName = '', layout = null, meta = null;
+const marks = new Map();   // boxIndex -> 1 (ticked) | 2 (struck through)
+const texts = new Map();   // blankIndex -> typed text
+const drop = $('drop');
+drop.addEventListener('click', () => $('file').click());
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+$('file').addEventListener('change', e => e.target.files[0] && loadFile(e.target.files[0]));
+
+let loadNote = '';
+async function loadFile(f, note = '') {
+  loadNote = note;
+  srcBytes = new Uint8Array(await f.arrayBuffer()); srcName = f.name.replace(/\.pdf$/i, '');
+  marks.clear(); texts.clear();
+  try { ({layout, meta} = await analyse(srcBytes.slice())); }
+  catch (err) { $('formmeta').innerHTML = `<div class="msg bad">Couldn't read this PDF: ${esc(err.message)}</div>`; layout = null; return; }
+  // remember the version last used, so an update is pointed out
+  if (meta.regimen && meta.version) {
+    const prev = S.seen[meta.regimen];
+    if (prev && prev !== meta.version) loadNote += `<div class="msg warn">This form has been updated since you last used it (version ${esc(prev)} → ${esc(meta.version)}).</div>`;
+    S.seen[meta.regimen] = meta.version; save();
+  }
+  if (S.autoTick) tickAll(true);
+  showMeta(); $('toolbar').style.display = ''; $('pages').innerHTML = ''; schedule(0);
+  showPatientInfo(meta.regimen);
+}
+
+function buildLines(items) {
+  const frags = items.filter(it => it.str && it.str.trim() !== '').map(it => {
+    const size = Math.abs(it.transform[3]) || it.height;
+    const f = {s:it.str, x:it.transform[4], y:it.transform[5], w:it.width, size};
+    f.box = it.str === 'c' && size > 8 && Math.abs(it.width - size) < 1;   // Webdings "c" = empty tick box
+    return f;
+  });
+  frags.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  const lines = [];
+  for (const f of frags) {
+    // a tick box always starts its own line; otherwise join fragments separated by normal word spacing only
+    const L = f.box ? null : lines.find(l => Math.abs(l.y - f.y) < 1.5 && f.x - l.x1 < (l.frags.length === 1 && l.frags[0].box ? 20 : 8) && f.x >= l.x0 - 1);
+    if (L) { L.frags.push(f); L.x1 = Math.max(L.x1, f.x + f.w); } else lines.push({y:f.y, x0:f.x, x1:f.x + f.w, frags:[f]});
+  }
+  for (const L of lines) {
+    L.frags.sort((a, b) => a.x - b.x);
+    L.text = L.frags.map((f, k) => (k && f.x - (L.frags[k-1].x + L.frags[k-1].w) > 1 ? ' ' : '') + (f.box ? '☐' : f.s)).join('').replace(/\s+/g, ' ').trim();
+    const u = L.frags.find(f => /_{3,}/.test(f.s));
+    L.blankX = u ? u.x : null;
+    L.isBlank = /^_+$/.test(L.text.replace(/\s/g, ''));
+    L.startsBox = L.frags[0].box;
+  }
+  return lines;
+}
+
+const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function footerMeta(p1) {
+  const foot = p1.filter(l => l.y < 80).map(l => l.text).join(' | ');
+  const m = /Date of issue:\s*([A-Za-z]{3,4}-\d{2}).*?Version\s*([\w.]+).*?Review date:\s*([A-Za-z]{3,4}-\d{2})/.exec(foot);
+  const chk = p1.find(l => l.y < 80 && /latest version/i.test(l.text));
+  const tl = chk && p1.find(l => l.y < chk.y - 3 && l.y > chk.y - 16 && Math.abs(l.x0 - chk.x0) < 10);
+  const regimen = tl ? tl.text.replace(/\s*\d+\s*of\s*\d+$/, '').trim() : '';
+  let status = 'ok';
+  if (m) { const [mo, yy] = m[3].split('-'); const rd = new Date(2000 + +yy, (MON[mo.slice(0,3).toLowerCase()] ?? 0) + 1, 0);
+    const days = (rd - new Date()) / 864e5; status = days < 0 ? 'bad' : days < 60 ? 'warn' : 'ok'; }
+  return {regimen, issue:m && m[1], version:m && m[2], review:m && m[3], status, found:!!m};
+}
+
+async function analyse(bytes) {
+  const doc = await pdfjsLib.getDocument({data:bytes, verbosity:0}).promise;
+  const pages = [], sizes = [];
+  for (let n = 1; n <= doc.numPages; n++) { const p = await doc.getPage(n); const v = p.getViewport({scale:1}); sizes.push([v.width, v.height]); pages.push(buildLines((await p.getTextContent()).items)); }
+  // some templates leave writing lines in the text layer that are covered by the next section: ignore any with text on top
+  const covered = (pg, self, y, x0, x1) => pg.some(l => l !== self && !l.isBlank && l.y - y < 11 && y - l.y < 15.5 && Math.min(l.x1, x1) - Math.max(l.x0, x0) > 0.5 * (x1 - x0) && !/_{3,}/.test(l.text));
+  pages.forEach(pg => pg.forEach(l => { if (l.isBlank && covered(pg, l, l.y, l.x0, l.x1)) { l.isBlank = false; l.hidden = true; } }));
+  const fm = footerMeta(pages[0]);
+  const isSact = pages[0].some(l => /Patient agreement to/i.test(l.text)) && pages.some(pg => pg.some(l => /Health professional details/i.test(l.text)));
+  const find = (pg, re, f = () => true) => pg.find(l => re.test(l.text) && f(l));
+  const blankBelow = (pg, L, dx = 25, range = 60) => pg.filter(l => l.isBlank && l.y < L.y - 2 && l.y > L.y - range && Math.abs(l.x0 - L.x0) < dx).sort((a, b) => b.y - a.y)[0];
+  const at = b => b ? {x:b.x0 + 3, y:b.y + 1.5} : null;
+  let curPage = null;   // lines of the page being searched, for blanks that sit apart from their label
+  const sameLine = L => {
+    if (!L) return null; if (L.blankX != null) return {x:L.blankX + 3, y:L.y + 1.5};
+    const b = (curPage || []).find(l => l.isBlank && Math.abs(l.y - L.y) < 2 && l.x0 > L.x1 - 1 && l.x0 < L.x1 + 45);
+    return b ? {x:b.x0 + 3, y:L.y + 1.5} : null;
+  };
+
+  const lay = {}; const p1 = pages[0]; curPage = p1;
+  const hosp = find(p1, /^Hospital\/NHS Trust\/NHS Board/i);
+  if (hosp) { const b1 = blankBelow(p1, hosp); lay.hosp1 = at(b1); lay.hosp2 = at(b1 && blankBelow(p1, b1)); }
+  const rc = find(p1, /^Responsible consultant/i);
+  if (rc) {
+    const nm = find(p1, /^Name:/, l => l.y < rc.y && l.y > rc.y - 40 && Math.abs(l.x0 - rc.x0) < 10);
+    const jt = find(p1, /^Job title:/, l => l.y < rc.y && l.y > rc.y - 60 && Math.abs(l.x0 - rc.x0) < 10);
+    const a = sameLine(nm), c = sameLine(jt);
+    if (a && c) {
+      const lineEnd = L => { const b = p1.filter(l => l.isBlank && Math.abs(l.y - L.y) < 2 && l.x0 >= L.x0 && l.x0 < L.x1 + 45).sort((p, q) => q.x1 - p.x1)[0]; return Math.max(L.x1, b ? b.x1 : 0); };
+      lay.team = {x0:Math.max(a.x, c.x), x1:Math.max(lineEnd(nm), lineEnd(jt)), nameY:a.y, titleY:c.y};
+    }
+  }
+  const sn = find(p1, /^Patient.s surname/i); lay.surname = sn ? at(blankBelow(p1, sn)) : null;
+  lay.first = sameLine(find(p1, /^Patient.s first name/i));
+  lay.dob = sameLine(find(p1, /^Date of birth:/i));
+  lay.nhs = sameLine(find(p1, /^NHS number:/i));
+  const sr = find(p1, /^Special requirements/i);
+  lay.specialLines = sr ? p1.filter(l => l.isBlank && l.y < sr.y && l.y > sr.y - 110 && Math.abs(l.x0 - sr.x0) < 25).sort((a, b) => b.y - a.y) : [];
+  lay.blanks = [];
+
+  lay.labels = []; lay.boxes = [];
+  pages.forEach((pg, pi) => {
+    curPage = pg;
+    const L = find(pg, /^Patient identifier\/label/i); if (L) lay.labels.push({page:pi, x:L.x0, y:L.y});
+    const H = find(pg, /^Health professional details/i);
+    if (H && !lay.hp) { const col = l => Math.abs(l.x0 - H.x0) < 6 && l.y < H.y && l.y > H.y - 120;
+      const sg = find(pg, /^Signed/i, col);
+      const sgEnd = sg && Math.max(sg.x1, ...pg.filter(l => l.isBlank && Math.abs(l.y - sg.y) < 2 && l.x0 >= sg.x0 && l.x0 < sg.x1 + 45).map(l => l.x1));
+      lay.hp = {page:pi, signed:sameLine(sg), signedX1:sgEnd, date:sameLine(find(pg, /^Date/i, col)), name:sameLine(find(pg, /^Name \(PRINT\)/i, col)), title:sameLine(find(pg, /^Job title/i, col))}; }
+    const C = find(pg, /^Contact details/i);
+    if (C && !lay.contact) { const b = blankBelow(pg, C); if (b) lay.contact = {page:pi, x:b.x0 + 3, y:b.y + 1.5}; }
+    // tick boxes, and the extent of the item each one introduces (for strike-through)
+    pg.forEach(line => line.frags.forEach((f, fi) => {
+      if (!f.box) return;
+      const nextBox = line.frags.slice(fi + 1).find(g => g.box);
+      const segs = [{x0:f.x, x1:nextBox ? nextBox.x - 4 : line.x1, y:f.y}];
+      if (!nextBox && fi === 0) {   // a box that starts a line can run onto following lines
+        let prev = line;
+        const below = pg.filter(l => l.y < line.y && l.y > line.y - 200).sort((a, b) => b.y - a.y);
+        for (const l of below) {
+          if (l.x0 < f.x - 3 || l.x0 > f.x + 34) continue;      // other column
+          if (prev.y - l.y > 17 || l.startsBox || l.isBlank) break;
+          segs.push({x0:l.x0, x1:l.x1, y:l.y, text:l.text}); prev = l;
+        }
+      }
+      lay.boxes.push({page:pi, x:f.x, y:f.y, size:f.size, segs, label:[line.text, ...segs.slice(1).map(s => s.text)].join(' ')});
+    }));
+    // blank writing lines (runs of underscores) that could be typed on
+    pg.forEach(line => {
+      if (line.hidden) return;
+      const runs = []; let run = null;
+      line.frags.forEach(f => { if (/^_{3,}$/.test(f.s.trim())) { if (run && f.x - run.x1 < 6) run.x1 = f.x + f.w; else runs.push(run = {x0:f.x, x1:f.x + f.w}); } else run = null; });
+      runs.forEach(r => {
+        if (covered(pg, line, line.y, r.x0, r.x1)) return;
+        const before = line.frags.filter(f => f.x < r.x0 && !/_{3,}/.test(f.s)).map(f => f.s).join(' ').trim();
+        const near = pg.find(l => !l.isBlank && Math.abs(l.y - line.y) < 2 && l.x1 <= r.x0 + 1 && r.x0 - l.x1 < 45);
+        lay.blanks.push({page:pi, x0:r.x0, x1:r.x1, y:line.y, label:before || (near ? near.text : '')});
+      });
+    });
+  });
+  // which boxes are side effects, and which are the "I have discussed…" statements (for "tick them all")
+  const firstLine = re => { for (let pi = 0; pi < pages.length; pi++) { const l = pages[pi].find(x => re.test(x.text)); if (l) return {page:pi, y:l.y}; } return null; };
+  const seStart = firstLine(/side effects listed/i), other = firstLine(/^Any other risks and information/i);
+  const after = (b, p) => p && (b.page > p.page || (b.page === p.page && b.y < p.y));
+  lay.boxes.forEach(b => {
+    if (seStart && after(b, seStart) && (!other || !after(b, other))) b.kind = 'se';
+    else if (other && after(b, other) && /^☐ I have (?:discussed|explained)/i.test(b.label) && !/concerns of particular importance/i.test(b.label)) b.kind = 'disc';
+  });
+  // blanks the tool fills itself, signature lines and the special-requirements box aren't offered for typing
+  const used = [];
+  const usePos = (page, p) => p && used.push({page, x:p.x, y:p.y});
+  [lay.hosp1, lay.hosp2, lay.surname, lay.first, lay.dob, lay.nhs].forEach(p => usePos(0, p));
+  if (lay.team) { usePos(0, {x:lay.team.x0, y:lay.team.nameY}); usePos(0, {x:lay.team.x0, y:lay.team.titleY}); }
+  if (lay.hp) [lay.hp.signed, lay.hp.date, lay.hp.name, lay.hp.title].forEach(p => usePos(lay.hp.page, p));
+  if (lay.contact) usePos(lay.contact.page, lay.contact);
+  lay.blanks = lay.blanks.filter(b =>
+    !used.some(u => u.page === b.page && Math.abs(u.y - 1.5 - b.y) < 2.5 && u.x >= b.x0 - 6 && u.x <= b.x1 + 2) &&
+    !/sign/i.test(b.label) &&
+    !(b.page === 0 && lay.specialLines.some(l => Math.abs(l.y - b.y) < 2 && Math.abs(l.x0 - b.x0) < 4)));
+  doc.destroy();
+  return {layout:lay, meta:{...fm, isSact, sizes}};
+}
+
+window.__sact = { get layout() { return layout; }, get meta() { return meta; } };
+function showMeta() {
+  const out = [], L = layout;
+  if (!meta.isSact) out.push(`<div class="msg bad">This doesn't look like a CRUK SACT consent form. Fields may not be found.</div>`);
+  out.push(`<div style="margin-top:10px"><b>${esc(meta.regimen || srcName)}</b></div>`);
+  if (loadNote) out.push(loadNote);
+  if (meta.found) {
+    out.push(`<span class="pill">Version ${esc(meta.version)}</span><span class="pill">Issued ${esc(meta.issue)}</span><span class="pill ${meta.status === 'ok' ? '' : meta.status}">Review ${esc(meta.review)}</span>`);
+    if (meta.status === 'bad') out.push(`<div class="msg bad">Review date has passed. Check cruk.org/sact_consent for a newer version before using it.</div>`);
+    else if (meta.status === 'warn') out.push(`<div class="msg warn">Review date is close. A new version may be out soon.</div>`);
+  } else out.push(`<div class="msg warn">Couldn't read the version or review date from the footer.</div>`);
+  const miss = [];
+  if (!L.hosp1) miss.push('Hospital'); if (!L.team) miss.push('Responsible consultant');
+  if (!L.surname || !L.first || !L.dob || !L.nhs) miss.push('Patient details box');
+  if (!L.hp || !L.hp.name) miss.push('Health professional details'); if (!L.contact) miss.push('Contact details');
+  out.push(miss.length ? `<div class="msg warn">Couldn't find these on this form, so they'll be left blank: ${miss.map(esc).join(', ')}.</div>` : `<div class="msg ok">All fields found · ${L.boxes.length} tick boxes.</div>`);
+  $('formmeta').innerHTML = out.join('');
+}
+
+// ================= filling =================
+async function fill() {
+  const {PDFDocument, StandardFonts, rgb, PDFString} = PDFLib;
+  const doc = await PDFDocument.load(srcBytes);
+  const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const ink = rgb(0.05, 0.15, 0.45); const pages = doc.getPages(); const L = layout;
+  const put = (pi, pos, text, size = 10, maxW = 200, f = font) => {
+    if (!pos || !text) return; let s = size;
+    while (s > 6 && f.widthOfTextAtSize(text, s) > maxW) s -= 0.25;
+    pages[pi].drawText(text, {x:pos.x, y:pos.y, size:s, font:f, color:ink});
+  };
+  // Hospital box from chemo unit
+  const u = S.units[S.lastUnit];
+  if (u) { put(0, L.hosp1, u.name, 10, 225); put(0, L.hosp2, u.trust, 10, 225); }
+  // Consent team, side by side: me | oncologist
+  if (L.team) {
+    const T = L.team, onc = S.oncologists[S.lastOnc];
+    const people = [{name:S.name, title:S.title}]; if (onc) people.push(onc);
+    const colW = (T.x1 - T.x0) / 2 - 4;
+    people.forEach((p, i) => {
+      const x = T.x0 + i * (colW + 8);
+      put(0, {x, y:T.nameY}, p.name, 10, colW);
+      const w = (p.title || '').split(/\s+/); const first = w.length > 1 ? w[0] : (p.title || ''); const rest = w.length > 1 ? w.slice(1).join(' ') : '';
+      // two small lines that sit in the gap above the Job title line, ending on it (forms vary in space below)
+      if (rest) { put(0, {x, y:T.titleY + 9}, first, 8.5, colW); put(0, {x, y:T.titleY}, rest, 8.5, colW); }
+      else put(0, {x, y:T.titleY}, first, 9.5, colW);
+    });
+  }
+  // Patient
+  const P = {sur:$('pSurname').value.trim(), first:$('pFirst').value.trim(), dob:$('pDob').value.trim(), nhs:$('pNhs').value.trim(), special:$('pSpecial').value.trim()};
+  put(0, L.surname, P.sur.toUpperCase(), 10, 205, bold); put(0, L.first, P.first, 10, 95, bold);
+  put(0, L.dob, P.dob, 10, 140, bold); put(0, L.nhs, P.nhs, 10, 135, bold);
+  // text that wraps across several writing lines; the last line shrinks if it still doesn't fit
+  const asLine = b => ({page:b.page ?? 0, x:b.x0 + 3, y:b.y + 1.5, w:b.x1 - b.x0 - 6});
+  const wrap = (lines, text, size = 9.5) => {
+    if (!lines.length || !text) return 0;
+    const rows = [];
+    for (const para of text.split('\n')) {
+      let cur = '';
+      for (const w of para.split(/\s+/).filter(Boolean)) {
+        const t = cur ? cur + ' ' + w : w;
+        if (!cur || font.widthOfTextAtSize(t, size) <= lines[Math.min(rows.length, lines.length - 1)].w) cur = t;
+        else { rows.push(cur); cur = w; }
+      }
+      rows.push(cur);
+    }
+    const n = Math.min(rows.length, lines.length);
+    const out = rows.slice(0, n - 1).concat([rows.slice(n - 1).filter(Boolean).join(' ')]);
+    out.forEach((t, k) => put(lines[k].page, lines[k], t, size, lines[k].w));
+    return n;
+  };
+  wrap(L.specialLines.map(asLine), $('pSpecial').value.trim());
+  // typed text on blank lines, overflowing onto the empty lines directly below
+  L.owner = new Map();
+  for (const [i, text] of texts) {
+    const chain = [i]; let cur = L.blanks[i];
+    for (;;) {
+      const nx = L.blanks.map((b, j) => [b, j]).filter(([b, j]) => b.page === cur.page && b.y < cur.y - 2 && cur.y - b.y < 30 && b.x0 <= cur.x0 + 5 && b.x1 >= cur.x1 - 40 && !texts.has(j) && !L.owner.has(j)).sort((a, b) => b[0].y - a[0].y)[0];
+      if (!nx) break; chain.push(nx[1]); cur = nx[0];
+    }
+    const used = wrap(chain.map(j => asLine(L.blanks[j])), text);
+    chain.slice(0, used).forEach(j => L.owner.set(j, i));
+  }
+  if ($('pLabels').checked && (P.sur || P.nhs)) for (const lb of L.labels) {
+    if (lb.page === 0) continue;
+    const lines = [[P.sur.toUpperCase(), P.first].filter(Boolean).join(', '), [P.dob && 'DOB ' + P.dob, P.nhs && 'NHS ' + P.nhs].filter(Boolean).join('   ')].filter(Boolean);
+    lines.forEach((t, k) => put(lb.page, {x:lb.x, y:lb.y + 30 - k * 12}, t, 9.5, 200, k ? font : bold));
+  }
+  // My section
+  if (L.hp) {
+    const pi = L.hp.page;
+    put(pi, L.hp.name, S.name, 10, 115); put(pi, L.hp.title, S.title, 10, 150);
+    if ($('mDateOn').checked && $('mDate').value) { const [y, m, d] = $('mDate').value.split('-'); put(pi, L.hp.date, `${d}/${m}/${y}`, 10, 150); }
+    if ($('mSigBox').checked && L.hp.signed) {
+      const x = L.hp.signed.x - 3, y = L.hp.signed.y - 5, w = Math.max(120, (L.hp.signedX1 || x + 150) - x), h = 22;
+      const sig = doc.context.obj({Type:'Annot', Subtype:'Widget', FT:'Sig', T:PDFString.of('Health professional signature'), Rect:[x, y, x + w, y + h], F:4, P:pages[pi].ref});
+      const ref = doc.context.register(sig);
+      pages[pi].node.addAnnot(ref);
+      doc.catalog.getOrCreateAcroForm().addField(ref);
+    }
+  }
+  if (L.contact && u) put(L.contact.page, L.contact, u.contact, 10, 205);
+  // Ticks & strike-throughs (drawn into the page, so they're fixed once signed)
+  L.boxes.forEach((b, i) => {
+    const m = marks.get(i); if (!m) return; const pg = pages[b.page]; const k = b.size / 11;
+    if (m === 1) {
+      const bx = b.x + 0.6 * k, by = b.y - 0.6 * k;
+      pg.drawLine({start:{x:bx + 1.8 * k, y:by + 5.2 * k}, end:{x:bx + 4.2 * k, y:by + 2.2 * k}, thickness:1.5, color:ink});
+      pg.drawLine({start:{x:bx + 4.2 * k, y:by + 2.2 * k}, end:{x:bx + 9.6 * k, y:by + 10.5 * k}, thickness:1.5, color:ink});
+    }
+    if (m === 2) for (const s of b.segs) pg.drawLine({start:{x:s.x0 - 1, y:s.y + 3.6}, end:{x:s.x1 + 1, y:s.y + 3.6}, thickness:0.9, color:ink});
+  });
+  return doc.save();
+}
+
+// ================= preview with clickable boxes =================
+let timer = null, lastOut = null, rendering = false, again = false, editor = null;
+function schedule(ms = 250) { clearTimeout(timer); timer = setTimeout(refresh, ms); }
+async function refresh() {
+  if (!srcBytes || !layout) { $('dl').disabled = $('print').disabled = true; return; }
+  if (rendering) { again = true; return; } rendering = true;
+  try {
+    lastOut = await fill(); $('dl').disabled = $('print').disabled = false; $('status').innerHTML = '';
+    await renderPages(lastOut.slice());
+    const t = [...marks.values()].filter(m => m === 1).length, x = [...marks.values()].filter(m => m === 2).length;
+    updateTickAllLabel();
+    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, texts.size && `${texts.size} typed`].filter(Boolean).join(' · ');
+  } catch (err) { $('status').innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; }
+  rendering = false; if (again) { again = false; refresh(); }
+}
+async function renderPages(bytes) {
+  const doc = await pdfjsLib.getDocument({data:bytes, verbosity:0}).promise; const box = $('pages');
+  if (box.querySelectorAll('canvas').length !== doc.numPages) {
+    box.innerHTML = '';
+    for (let n = 1; n <= doc.numPages; n++) {
+      const fig = document.createElement('figure'); const cv = document.createElement('canvas'); cv.dataset.page = n - 1;
+      cv.addEventListener('click', onCanvasClick); cv.addEventListener('mousemove', onCanvasMove);
+      fig.appendChild(cv); box.appendChild(fig);
+    }
+  }
+  const cvs = box.querySelectorAll('canvas');
+  for (let n = 1; n <= doc.numPages; n++) {
+    const p = await doc.getPage(n); const vp = p.getViewport({scale:2});
+    const off = document.createElement('canvas'); off.width = vp.width; off.height = vp.height;
+    await p.render({canvasContext:off.getContext('2d'), viewport:vp}).promise;
+    const cv = cvs[n - 1]; cv.width = vp.width; cv.height = vp.height; cv.getContext('2d').drawImage(off, 0, 0);
+  }
+  doc.destroy();
+}
+function pt(e) { const cv = e.currentTarget, pi = +cv.dataset.page, r = cv.getBoundingClientRect(); const [W, H] = meta.sizes[pi];
+  return {pi, x:(e.clientX - r.left) / r.width * W, y:H - (e.clientY - r.top) / r.height * H}; }
+function blankAt(e) {
+  const {pi, x, y} = pt(e);
+  const j = layout.blanks.findIndex(b => b.page === pi && x >= b.x0 - 2 && x <= b.x1 + 2 && y >= b.y - 3 && y <= b.y + 12);
+  return j < 0 ? -1 : (layout.owner && layout.owner.has(j) ? layout.owner.get(j) : j);
+}
+function boxAt(e) {
+  const {pi, x, y} = pt(e);
+  let best = -1, bd = 1e9;
+  layout.boxes.forEach((b, i) => { if (b.page !== pi) return; const cx = b.x + b.size * 0.5, cy = b.y + b.size * 0.4; const d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = i; } });
+  return bd < 10 ? best : -1;
+}
+function onCanvasMove(e) { const box = boxAt(e) >= 0; e.currentTarget.classList.toggle('hot', box); e.currentTarget.classList.toggle('txt', !box && blankAt(e) >= 0); }
+function onCanvasClick(e) {
+  const i = boxAt(e);
+  if (i >= 0) { const s = (marks.get(i) || 0) + 1; if (s > 2) marks.delete(i); else marks.set(i, s); schedule(0); return; }
+  const j = blankAt(e); if (j >= 0) openEditor(e.currentTarget, j);
+}
+function openEditor(cv, i) {
+  if (editor) editor.commit();
+  const b = layout.blanks[i]; const [W, H] = meta.sizes[b.page]; const sx = cv.clientWidth / W, sy = cv.clientHeight / H;
+  const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'typer'; inp.value = texts.get(i) || '';
+  Object.assign(inp.style, {left:(cv.offsetLeft + b.x0 * sx) + 'px', top:(cv.offsetTop + (H - b.y - 11) * sy) + 'px',
+    width:Math.max(220 * sx, (b.x1 - b.x0) * sx) + 'px', height:(15 * sy) + 'px', fontSize:(9.5 * sy) + 'px'});
+  let done = false;
+  inp.commit = () => { if (done) return; done = true; const v = inp.value.trim(); if (v) texts.set(i, v); else texts.delete(i); inp.remove(); editor = null; schedule(0); };
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') inp.commit(); else if (ev.key === 'Escape') { done = true; inp.remove(); editor = null; } });
+  inp.addEventListener('blur', () => inp.commit());
+  cv.parentElement.appendChild(inp); inp.focus(); editor = inp;
+}
+$('clearMarks').addEventListener('click', () => { if ((marks.size || texts.size) && !confirm('Clear all ticks, strike-throughs and typed text?')) return; marks.clear(); texts.clear(); schedule(0); });
+
+// ================= tick them all =================
+function tickAll(force) {
+  if (!layout) return;
+  const targets = layout.boxes.map((b, i) => [b, i]).filter(([b]) => b.kind);
+  const allDone = targets.every(([, i]) => marks.has(i));
+  if (allDone && !force) targets.forEach(([, i]) => { if (marks.get(i) === 1) marks.delete(i); });   // second press unticks (strike-throughs stay)
+  else targets.forEach(([, i]) => { if (!marks.has(i)) marks.set(i, 1); });
+  updateTickAllLabel();
+}
+function updateTickAllLabel() {
+  if (!layout) return;
+  const t = layout.boxes.map((b, i) => [b, i]).filter(([b]) => b.kind);
+  const done = t.length && t.every(([, i]) => marks.has(i));
+  $('tickAll').textContent = done ? 'Untick the side effects and "I have discussed" boxes' : "✓ I've discussed all the side effects and practicalities: tick them all";
+  $('tickAll').classList.toggle('primary', !done);
+}
+$('tickAll').addEventListener('click', () => { tickAll(false); schedule(0); });
+$('autoTick').checked = !!S.autoTick;
+$('autoTick').addEventListener('change', () => { S.autoTick = $('autoTick').checked; save(); if (S.autoTick) { tickAll(true); schedule(0); } });
+
+// ================= patient information pages (CRUK drug A–Z) =================
+const PI_URL = 'https://www.cancerresearchuk.org/about-cancer/treatment/drugs', PI_CACHE = 'sactConsentPrefill.piList';
+let piEntries = null;
+// ---- patient information matcher (shared with the page) ----
+const PI_SYN = [[/\bleucovorin\b/g, 'folinic acid'], [/\bpaclitaxel albumin[- ]bound\b|\balbumin[- ]bound paclitaxel\b/g, 'nab-paclitaxel'], [/\b5[- ]?fu\b/g, 'fluorouracil'], [/\bxelox\b/g, 'capox'], [/\blonsurf\b/g, 'trifluridine and tipiracil'], [/\bpanitunumab\b/g, 'panitumumab'], [/\braltitraxed\b/g, 'raltitrexed'], [/\bara[- ]?c\b/g, 'cytarabine'], [/\binterferon[- ]alfa\b/g, 'interferon~alfa']];
+const PI_QUAL = /\b(?:modified de gramont|de gramont|weekly|pvi|chemoradiotherapy|radiotherapy|subcutaneous|intravenous|infusional|bolus|peri-?operative|neo-?adjuvant|adjuvant|high dose|low dose|chemotherapy|chemo|maintenance|oral|mini|esc|escalated|\d+ days?|\d+ weekly)\b/g;
+const PI_DROP = /^(?:with|and|or|plus|maintenance|induction|consolidation|regimen|cycles?|.?)$/;
+function piNorm(s) {
+  let t = s.toLowerCase().replace(/[®™]/g, '').replace(/[‐‑–—]/g, '-').replace(/\s+/g, ' ').trim();
+  for (const [a, b] of PI_SYN) t = t.replace(a, b);
+  t = t.replace(/\+\/-|&/g, ' , ').replace(PI_QUAL, ' ');
+  t = t.replace(/\b(nab|non|anti|car|t)-/g, '$1~');                       // keep these hyphenated words whole
+  t = t.replace(/([a-z0-9])\s*-\s*(?=[a-z])/g, '$1 , ');                     // drug-drug, drug - drug
+  return t.replace(/~/g, '-').replace(/\s+/g, ' ').trim();
+}
+const piSplit = s => s.split(/\s*(?:,|\band\b|\bwith\b|\bplus\b|\+|\/)\s*/).map(x => x.trim()).filter(x => x && !PI_DROP.test(x));
+function piTokens(title) {
+  const t = piNorm(title); const alias = [];
+  const main = t.replace(/\(([^)]*)\)/g, (_, a) => { alias.push(a); return ' , '; });
+  const drugs = new Set(piSplit(main)), abbr = new Set();
+  alias.forEach(a => piSplit(a).forEach(x => abbr.add(x)));
+  return {drugs, abbr};
+}
+function piMatch(regimen, entries) {
+  const R = piTokens(regimen);
+  const cands = entries.map(e => ({...e, ...piTokens(e.title)})).filter(e => e.drugs.size);
+  const run = (tokens) => {
+    const want = new Set([...tokens, ...R.abbr]); const uncovered = new Set(tokens); const picks = [];
+    for (;;) {
+      let best = null, bestCov = null;
+      for (const e of cands) {
+        const names = new Set([...e.drugs, ...e.abbr]);
+        const abbrHit = [...e.abbr].some(a => want.has(a));
+        if (!abbrHit && ![...e.drugs].every(d => want.has(d))) continue;
+        const cov = new Set([...uncovered].filter(d => names.has(d)));
+        if (!cov.size) continue;
+        if (!best || cov.size > bestCov.size || (cov.size === bestCov.size && e.drugs.size < best.drugs.size)) { best = e; bestCov = cov; }
+      }
+      if (!best) break;
+      picks.push({title:best.title, url:best.url}); bestCov.forEach(d => uncovered.delete(d));
+    }
+    return {picks, uncovered};
+  };
+  let {picks, uncovered} = run([...R.drugs]);
+  // a leftover regimen abbreviation can be explained by its bracketed drug list, e.g. "TPH (Docetaxel-Pertuzumab-Trastuzumab)"
+  if (uncovered.size && R.abbr.size) { const r2 = run([...R.abbr]); if (r2.picks.length && r2.uncovered.size < R.abbr.size) { picks = picks.concat(r2.picks); uncovered = new Set([...uncovered].filter(u => !R.drugs.has(u) || !r2.picks.length)); r2.uncovered.forEach(u => uncovered.add(u)); } }
+  // leftover multi-word names, e.g. "irinotecan capecitabine": try the words one by one
+  const multi = [...uncovered].filter(u => u.includes(' '));
+  if (multi.length) { const r3 = run(multi.flatMap(u => u.split(' ')).filter(w => w.length >= 5)); if (r3.picks.length) { picks = picks.concat(r3.picks); multi.forEach(u => uncovered.delete(u)); r3.uncovered.forEach(u => uncovered.add(u)); } }
+  const seen = new Set();
+  return {pages:picks.filter(p => !seen.has(p.url) && seen.add(p.url)), missing:[...uncovered]};
+}
+
+async function loadPiEntries() {
+  if (piEntries) return piEntries;
+  try {
+    const r = await fetch(PI_URL, {cache:'no-cache'}); if (!r.ok) throw new Error(r.status);
+    const d = new DOMParser().parseFromString(await r.text(), 'text/html');
+    const list = [...d.querySelectorAll('a[href*="/about-cancer/treatment/drugs/"]')].map(a => ({title:a.textContent.replace(/\s+/g, ' ').trim(), url:new URL(a.getAttribute('href'), PI_URL).href.split(/[?#]/)[0]})).filter(e => e.title && !/drugs\/?$/.test(e.url));
+    if (list.length < 50) throw new Error('page layout changed');
+    piEntries = list; try { localStorage.setItem(PI_CACHE, JSON.stringify(list)); } catch {}
+  } catch { piEntries = JSON.parse(localStorage.getItem(PI_CACHE) || '[]'); }
+  return piEntries;
+}
+async function showPatientInfo(regimen) {
+  const card = $('piCard'), box = $('piList');
+  if (!regimen) { card.style.display = 'none'; return; }
+  card.style.display = ''; box.innerHTML = '<div class="note">Looking for CRUK patient information…</div>';
+  const entries = await loadPiEntries();
+  if (!entries.length) { box.innerHTML = `<div class="note">Couldn't reach CRUK. <a href="${PI_URL}" target="_blank" rel="noopener">Open the drug A–Z</a></div>`; return; }
+  const m = piMatch(regimen, entries);
+  box.innerHTML = '';
+  m.pages.forEach(p => { const a = document.createElement('a'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = p.title + ' ↗'; box.appendChild(a); });
+  const miss = document.createElement('div'); miss.className = 'miss';
+  miss.innerHTML = (m.missing.length ? `No CRUK page found for: ${m.missing.map(esc).join(', ')}. ` : '') + `Check these match the regimen, or browse <a href="${PI_URL}" target="_blank" rel="noopener" style="display:inline">CRUK's drug A–Z</a>.`;
+  box.appendChild(miss);
+}
+
+// ================= CRUK picker =================
+const CRUK_URL = 'https://www.cancerresearchuk.org/health-professional/treatment-and-other-post-diagnosis-issues/consent-forms-for-sact-systemic-anti-cancer-therapy';
+const CRUK_CACHE = 'sactConsentPrefill.crukList';
+let crukList = null, crukFrom = '';
+const favKey = it => it.group + '|' + it.title;
+function parseCruk(html) {
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  const out = [], seen = new Set(); let group = '', on = false;
+  d.querySelectorAll('h2,h3,h4,a').forEach(el => {
+    const t = el.textContent.replace(/\s+/g, ' ').trim();
+    if (el.tagName !== 'A') { if (/^Consent forms for SACT$/i.test(t)) on = true; else if (/^FAQ/i.test(t)) on = false; else if (t) group = t; return; }
+    const h = el.getAttribute('href') || '';
+    if (!on || !/\.pdf(\?|#|$)/i.test(h) || !t) return;
+    const url = h.startsWith('//') ? 'https:' + h : new URL(h, CRUK_URL).href;
+    if (seen.has(url)) return; seen.add(url); out.push({group, title:t, url});
+  });
+  return out;
+}
+async function loadCruk(force) {
+  if (crukList && !force) { renderCruk(); return; }
+  $('crukStatus').textContent = 'Loading the list from CRUK…';
+  try {
+    const r = await fetch(CRUK_URL, {cache: force ? 'reload' : 'no-cache'}); if (!r.ok) throw new Error('CRUK replied ' + r.status);
+    const list = parseCruk(await r.text()); if (list.length < 20) throw new Error("the CRUK page layout seems to have changed");
+    crukList = list; crukFrom = 'live';
+    try { localStorage.setItem(CRUK_CACHE, JSON.stringify({at:Date.now(), list})); } catch {}
+  } catch (err) {
+    const c = JSON.parse(localStorage.getItem(CRUK_CACHE) || 'null');
+    if (c) { crukList = c.list; crukFrom = `Couldn't reach CRUK (${err.message}). Showing the list saved on ${new Date(c.at).toLocaleDateString('en-GB')}; forms still need a connection to download.`; }
+    else { crukList = []; crukFrom = `Couldn't reach CRUK (${err.message}). Use a forms folder or drop a PDF instead.`; }
+  }
+  const groups = [...new Set(crukList.map(x => x.group))];
+  const sel = $('crukGroup'); sel.innerHTML = '';
+  sel.add(new Option('All groups', '')); sel.add(new Option('★ Favourites', '__fav'));
+  groups.forEach(g => sel.add(new Option(g, g)));
+  sel.value = [...sel.options].some(o => o.value === S.crukGroup) ? S.crukGroup : '';
+  renderCruk();
+}
+let kbIdx = 0;
+function renderCruk() {
+  const q = $('crukSearch').value.toLowerCase().split(/\s+/).filter(Boolean), g = $('crukGroup').value, favs = new Set(S.favs);
+  let items = crukList.filter(x => (!g || (g === '__fav' ? favs.has(favKey(x)) : x.group === g)) && q.every(w => (x.title + ' ' + x.group).toLowerCase().includes(w)));
+  if (!q.length && !g && favs.size) items = [...items.filter(x => favs.has(favKey(x))).map(x => ({...x, favTop:true})), ...items];
+  const box = $('crukList'); box.innerHTML = ''; let last = null;
+  items.forEach(x => {
+    const gl = x.favTop ? '★ Favourites' : x.group;
+    if (gl !== last && !(q.length)) { const h = document.createElement('div'); h.className = 'grp'; h.textContent = gl; box.appendChild(h); last = gl; }
+    const r = document.createElement('div'); r.className = 'it';
+    r.innerHTML = `<button class="star${favs.has(favKey(x)) ? ' on' : ''}" title="Favourite">★</button><span></span>${q.length || g === '__fav' ? '<small></small>' : ''}`;
+    r.querySelector('span').textContent = x.title; const sm = r.querySelector('small'); if (sm) sm.textContent = x.group;
+    r.querySelector('.star').addEventListener('click', e => { e.stopPropagation(); const k = favKey(x); S.favs = favs.has(k) ? S.favs.filter(f => f !== k) : [...S.favs, k]; save(); renderCruk(); });
+    r.addEventListener('click', () => downloadCruk(x));
+    box.appendChild(r);
+  });
+  if (!items.length) box.innerHTML = `<div class="it" style="cursor:default;color:var(--muted)">${crukList.length ? 'No matching forms' : ''}</div>`;
+  kbIdx = 0; markKb();
+  $('crukStatus').textContent = crukFrom === 'live' ? `${crukList.length} forms, live from cruk.org · ${items.filter(x => !x.favTop).length} shown · ★ to add a favourite` : crukFrom;
+}
+function markKb() { const its = [...$('crukList').querySelectorAll('.it')]; its.forEach((el, i) => el.classList.toggle('kb', i === kbIdx && $('crukSearch').value.trim() !== '')); }
+async function downloadCruk(x) {
+  $('crukStatus').textContent = `Downloading ${x.title}…`;
+  try {
+    const r = await fetch(x.url); if (!r.ok) throw new Error('CRUK replied ' + r.status);
+    const blob = await r.blob();
+    const name = decodeURIComponent(x.url.split('/').pop().split('?')[0]);
+    $('cruk').close();
+    await loadFile(new File([blob], name, {type:'application/pdf'}), `<span class="pill">Downloaded from CRUK ${new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})}</span><span class="pill">${esc(x.group)}</span>`);
+  } catch (err) { $('crukStatus').textContent = `Couldn't download ${x.title}: ${err.message}`; }
+}
+$('openCruk').addEventListener('click', async () => { $('cruk').showModal(); $('crukSearch').select(); await loadCruk(false); });
+$('crukClose').addEventListener('click', () => $('cruk').close());
+$('crukRefresh').addEventListener('click', () => loadCruk(true));
+$('crukGroup').addEventListener('change', () => { S.crukGroup = $('crukGroup').value; save(); renderCruk(); });
+$('crukSearch').addEventListener('input', renderCruk);
+$('crukSearch').addEventListener('keydown', e => {
+  const its = [...$('crukList').querySelectorAll('.it')];
+  if (e.key === 'ArrowDown') { kbIdx = Math.min(kbIdx + 1, its.length - 1); markKb(); its[kbIdx]?.scrollIntoView({block:'nearest'}); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { kbIdx = Math.max(kbIdx - 1, 0); markKb(); its[kbIdx]?.scrollIntoView({block:'nearest'}); e.preventDefault(); }
+  else if (e.key === 'Enter') { its[kbIdx]?.click(); }
+});
+
+// ================= output =================
+function outName() { const who = $('pSurname').value.trim(); return `${(meta.regimen || srcName).replace(/[\\/:*?"<>|]/g, '')}${who ? ' - ' + who.replace(/[^\w\- ]/g, '') : ''} - consent.pdf`; }
+$('dl').addEventListener('click', () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lastOut], {type:'application/pdf'}));
+  a.download = outName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+$('print').addEventListener('click', () => window.open(URL.createObjectURL(new Blob([lastOut], {type:'application/pdf'})), '_blank'));
+})();
+</script>
+</body>
+</html>

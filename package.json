@@ -1,0 +1,19 @@
+{
+  "name": "sact-consent-prefiller",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pre-fills the CRUK national SACT consent forms in the browser, offline-capable, without uploading anything.",
+  "scripts": {
+    "build": "node src/build.js",
+    "test": "node tests/forms.test.js"
+  },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "3.11.174"
+  },
+  "devDependencies": {
+    "playwright": "^1.40.0"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "Calum Polwart"
+}
