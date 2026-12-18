@@ -469,7 +469,7 @@ async function scanHandle(h) {
 async function scanFiles(files, name) {
   library = []; $('libStatus').textContent = `Reading ${files.length} forms…`;
   for (const f of files) {
-    try { const doc = await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()), verbosity:0}).promise;
+    try { const doc = await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()), verbosity:0, isEvalSupported:false}).promise;
       const lines = buildLines((await (await doc.getPage(1)).getTextContent()).items); const m = footerMeta(lines);
       library.push({file:f, ...m}); doc.destroy(); }
     catch { library.push({file:f, regimen:'', unreadable:true}); }
@@ -563,7 +563,7 @@ function footerMeta(p1) {
 }
 
 async function analyse(bytes) {
-  const doc = await pdfjsLib.getDocument({data:bytes, verbosity:0}).promise;
+  const doc = await pdfjsLib.getDocument({data:bytes, verbosity:0, isEvalSupported:false}).promise;
   const pages = [], sizes = [];
   for (let n = 1; n <= doc.numPages; n++) { const p = await doc.getPage(n); const v = p.getViewport({scale:1}); sizes.push([v.width, v.height]); pages.push(buildLines((await p.getTextContent()).items)); }
   // some templates leave writing lines in the text layer that are covered by the next section: ignore any with text on top
@@ -800,7 +800,7 @@ async function refresh() {
   rendering = false; if (again) { again = false; refresh(); }
 }
 async function renderPages(bytes) {
-  const doc = await pdfjsLib.getDocument({data:bytes, verbosity:0}).promise; const box = $('pages');
+  const doc = await pdfjsLib.getDocument({data:bytes, verbosity:0, isEvalSupported:false}).promise; const box = $('pages');
   if (box.querySelectorAll('canvas').length !== doc.numPages) {
     box.innerHTML = '';
     for (let n = 1; n <= doc.numPages; n++) {
