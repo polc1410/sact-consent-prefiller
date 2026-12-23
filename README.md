@@ -58,9 +58,9 @@ npm test             # downloads two live forms from CRUK and fills them (needs 
 
 The version is shown in the header and footer. Below 1.0 until reviewed by CRUK and Guy's and St Thomas'; **even minor numbers are stable** (0.2.x), **odd are development builds** (0.1.x, shown as "development"). See [CHANGELOG.md](CHANGELOG.md).
 
-When it opens, the tool reads [`version.json`](version.json) from GitHub Pages (or raw.githubusercontent.com if Pages can't be reached) and shows a banner if a newer version is available; red if the copy is older than the latest security fix. Stable copies only hear about stable releases. Each filled PDF records the tool version in its document properties (Producer/Creator).
+When it opens, the tool reads [`version.json`](version.json) from the `main` branch, via GitHub Pages (or raw.githubusercontent.com if Pages can't be reached) and shows a banner if a newer version is available; red if the copy is older than the latest security fix. Stable copies only hear about stable releases. Each filled PDF records the tool version in its document properties (Producer/Creator).
 
-To release a version: set `version` in `package.json`, run `npm run build`, add a CHANGELOG entry, update `version.json` (`stable` or `development`, and `security` if it fixes a security problem), then merge to `main` and tag it (`v0.2.0`).
+To release a version: set `version` in `package.json`, run `npm run build`, add a CHANGELOG entry, update `version.json` (`stable` or `development`, and `security` if it fixes a security problem), then merge to `main` and tag it (`v0.2.0`). Work in progress lives on other branches (e.g. `main-0.1.1`); `main` is the only source for the update check and its download links, so a version is only announced once it is on `main`.
 
 ## No warranty
 

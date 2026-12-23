@@ -4,7 +4,7 @@
     "version": "0.1.1",
     "date": "2026-12-23",
     "notes": "Shows its version number, checks for updates, and records its version in each filled PDF.",
-    "download": "https://github.com/polc1410/sact-consent-prefiller/blob/main-0.1.1/dist/sact-consent-prefiller.html"
+    "download": "https://github.com/polc1410/sact-consent-prefiller/blob/main/dist/sact-consent-prefiller.html"
   },
   "security": {
     "version": "0.1.0",
