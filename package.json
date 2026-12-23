@@ -1,6 +1,6 @@
 {
   "name": "sact-consent-prefiller",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Pre-fills the CRUK national SACT consent forms in the browser, offline-capable, without uploading anything.",
   "scripts": {

@@ -21,7 +21,7 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 ## Privacy and safety
 
 - It is one HTML file that runs entirely in the browser. There is no server and no account.
-- The only network requests are to CRUK, to download the list of forms, the forms themselves and the drug A–Z. Nothing is uploaded.
+- It downloads from CRUK: the list of forms, the forms themselves, the drug A–Z and patient information pages. When it opens it also reads one small file from this project's GitHub site to see whether a newer version exists (this can be turned off in Settings). Nothing is uploaded, and nothing about you or your patients is sent.
 - Patient details are never stored. They are cleared by "New patient" or when another form is loaded. Only your own settings (name, oncologists, units, favourites) are kept, in the browser on that computer.
 - It finds each field by reading the form's printed labels rather than fixed positions, so it copes with different regimens and new versions. If it can't find a field it says so and leaves it blank rather than guessing. **Always look over the filled form before use.**
 - Ticks and clinical judgement remain the clinician's. The "tick them all" button is a convenience, not a substitute for the discussion it records.
@@ -53,6 +53,14 @@ npm test             # downloads two live forms from CRUK and fills them (needs 
 ```
 
 `src/template.html` is the whole app; `src/build.js` inlines [pdf-lib](https://pdf-lib.js.org/) (to write the PDF) and [PDF.js](https://mozilla.github.io/pdf.js/) (to read and preview it) so the result is a single offline-capable file. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Versions and updates
+
+The version is shown in the header and footer. Below 1.0 until reviewed by CRUK and Guy's and St Thomas'; **even minor numbers are stable** (0.2.x), **odd are development builds** (0.1.x, shown as "development"). See [CHANGELOG.md](CHANGELOG.md).
+
+When it opens, the tool reads [`version.json`](version.json) from GitHub Pages (or raw.githubusercontent.com if Pages can't be reached) and shows a banner if a newer version is available; red if the copy is older than the latest security fix. Stable copies only hear about stable releases. Each filled PDF records the tool version in its document properties (Producer/Creator).
+
+To release a version: set `version` in `package.json`, run `npm run build`, add a CHANGELOG entry, update `version.json` (`stable` or `development`, and `security` if it fixes a security problem), then merge to `main` and tag it (`v0.2.0`).
 
 ## No warranty
 

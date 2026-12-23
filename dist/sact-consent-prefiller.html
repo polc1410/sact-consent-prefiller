@@ -26,6 +26,11 @@
   .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; margin:2px 4px 2px 0; background:#eef1f5; white-space:nowrap; }
   .pill.bad { background:var(--badbg); color:var(--bad); } .pill.warn { background:var(--warnbg); color:var(--warn); }
   .msg { padding:7px 10px; border-radius:6px; font-size:13.5px; margin-top:8px; }
+  .ver { font-size:12.5px; font-weight:500; color:var(--muted); margin-left:6px; white-space:nowrap; }
+  .ver.dev { color:var(--warn); }
+  #updBanner { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0 0; }
+  #updBanner a { font-weight:600; }
+  #updBanner button { padding:2px 10px; font-size:13px; }
   .msg.warn { background:var(--warnbg); color:var(--warn); } .msg.bad { background:var(--badbg); color:var(--bad); } .msg.ok { background:var(--okbg); color:var(--ok); }
   button { font:inherit; border-radius:6px; border:1px solid var(--line); background:#fff; padding:6px 12px; cursor:pointer; color:var(--ink); }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
@@ -92,8 +97,9 @@
 </head>
 <body>
 <header>
-  <h1>SACT consent pre-filler</h1>
-  <p>For the CRUK national SACT consent forms. Runs entirely in this browser. It only ever downloads forms from CRUK: nothing is uploaded, and patient details are never saved.</p>
+  <h1>SACT consent pre-filler <span class="ver" id="appVer"></span></h1>
+  <p>For the CRUK national SACT consent forms. Runs entirely in this browser. It downloads forms from CRUK, and checks for a newer version of itself: nothing is uploaded, and patient details are never saved.</p>
+  <div id="updBanner" class="msg" hidden></div>
 </header>
 <main>
 <div>
@@ -193,6 +199,9 @@
         <input type="file" id="importFile" accept="application/json" hidden>
       </div>
       <div class="note">Settings stay in this browser on this computer. Use Export/Import to copy them to another PC.</div>
+      <label class="check"><input type="checkbox" id="updCheck"> Check for a newer version of this tool when it opens</label>
+      <div class="note" style="margin-top:2px">Reads one small file from the tool's GitHub site, giving the latest version number. Nothing about you or your patients is sent.</div>
+      <div class="note" id="verInfo"></div>
     </details>
   </section>
 </div>
@@ -214,6 +223,7 @@
   SACT consent pre-filler · © 2026 Calum Polwart · free for noncommercial use, including all NHS use, under the PolyForm Noncommercial License 1.0.0 ·
   <a href="https://github.com/polc1410/sact-consent-prefiller" target="_blank" rel="noopener">source, updates and requests</a> ·
   not produced or endorsed by Cancer Research UK; consent forms © Cancer Research UK / Guy's and St Thomas' NHS Foundation Trust.<br>
+  <span id="footVer"></span><br>
   Provided as is, without warranty of any kind. It relies on the layout of CRUK's consent forms and website, which may change at any time: always check the completed form before use.
 </footer>
 
@@ -292,6 +302,15 @@
 pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([document.getElementById('pdfworker').textContent], {type:'text/javascript'}));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+// ================= version =================
+const APP = {"version":"0.1.1","built":"2026-12-23","personal":false}; // APPINFO (filled in by build.js)
+const REPO = 'https://github.com/polc1410/sact-consent-prefiller';
+const UPDATE_URLS = ['https://polc1410.github.io/sact-consent-prefiller/version.json', 'https://raw.githubusercontent.com/polc1410/sact-consent-prefiller/main/version.json'];
+const verParts = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); return m ? m.slice(1).map(Number) : null; };
+const verNewer = (a, b) => { const x = verParts(a), y = verParts(b); if (!x || !y) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+const verDev = v => { const x = verParts(v); return !!x && x[1] % 2 === 1; };   // odd minor number = development build
+const APP_LABEL = `Version ${APP.version}${verDev(APP.version) ? ' (development)' : ''}${APP.personal ? ', personal copy' : ''}`;
 
 // ================= settings =================
 const STORE = 'sactConsentPrefill.v2';
@@ -378,6 +397,42 @@ $('importFile').addEventListener('change', async e => {
   try { const j = JSON.parse(await e.target.files[0].text()); S = Object.assign(structuredClone(DEFAULTS), j); save(); location.reload(); }
   catch { alert("That file doesn't look like exported settings."); }
 });
+
+// ---- version display and update check ----
+{
+  const built = APP.built ? new Date(APP.built + 'T12:00:00').toLocaleDateString('en-GB') : '';
+  $('appVer').textContent = APP_LABEL.replace('Version ', 'v'); $('appVer').classList.toggle('dev', verDev(APP.version));
+  const line = `${APP_LABEL}${built ? ', built ' + built : ''}`;
+  $('footVer').innerHTML = `${esc(line)} · <a href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">what's changed</a>`;
+  $('verInfo').innerHTML = `${esc(line)}.${verDev(APP.version) ? ' Development builds are for testing: use a stable version (even middle number, e.g. 0.2.x) in clinic.' : ''}`;
+  $('updCheck').checked = S.updateCheck !== false;
+  $('updCheck').addEventListener('change', () => { S.updateCheck = $('updCheck').checked; save(); });
+}
+async function checkUpdate() {
+  if (S.updateCheck === false || !verParts(APP.version)) return;
+  let info = null;
+  for (const u of UPDATE_URLS) {
+    try { const r = await fetch(u, {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer'}); if (r.ok) { info = await r.json(); break; } } catch {}
+  }
+  if (!info) return;   // offline or blocked: say nothing
+  // stable copies only hear about stable releases; development copies hear about both
+  const offers = [info.stable, verDev(APP.version) ? info.development : null].filter(r => r && verNewer(r.version, APP.version));
+  const best = offers.sort((a, b) => verNewer(a.version, b.version) ? -1 : 1)[0];
+  const unsafe = info.security && verNewer(info.security.version, APP.version);
+  if (!best && !unsafe) return;
+  const rel = best || info.stable || info.development || {};
+  if (!unsafe && S.dismissedUpdate === rel.version) return;
+  const b = $('updBanner'); b.className = 'msg ' + (unsafe ? 'bad' : 'warn');
+  const when = rel.date ? ` (${new Date(rel.date + 'T12:00:00').toLocaleDateString('en-GB')})` : '';
+  const what = unsafe ? `<b>Security fix available.</b> ${esc(info.security.notes || '')} Please update to version ${esc(rel.version)}${when}.`
+                      : `<b>A newer version is available: ${esc(rel.version)}${verDev(rel.version) ? ' (development)' : ''}${when}.</b> ${esc(rel.notes || '')}`;
+  b.innerHTML = `<span>${what}${APP.personal ? ' This is a personal copy, so it needs rebuilding from the new version.' : ''}</span>
+    <a href="${esc(/^https:\/\//.test(rel.download || '') ? rel.download : REPO)}" target="_blank" rel="noopener">Get it</a>
+    <button type="button" id="updDismiss">${unsafe ? 'Hide for now' : 'Dismiss'}</button>`;
+  b.hidden = false;
+  $('updDismiss').addEventListener('click', () => { b.hidden = true; if (!unsafe) { S.dismissedUpdate = rel.version; save(); } });
+}
+setTimeout(checkUpdate, 1200);
 
 $('mDate').value = new Date().toISOString().slice(0,10);
 ['pSurname','pFirst','pDob','pNhs','pSpecial','mDate'].forEach(id => $(id).addEventListener('input', schedule));
@@ -746,6 +801,8 @@ function showMeta() {
 async function fill() {
   const {PDFDocument, StandardFonts, rgb, PDFString} = PDFLib;
   const doc = await PDFDocument.load(srcBytes);
+  const tool = `SACT consent pre-filler ${APP.version}${verDev(APP.version) ? ' (development)' : ''}${APP.personal ? ', personal copy' : ''}`;
+  doc.setProducer(tool); doc.setCreator(tool);   // records which version filled the form (not printed)
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.05, 0.15, 0.45); const pages = doc.getPages(); const L = layout;
   const put = (pi, pos, text, size = 10, maxW = 200, f = font) => {

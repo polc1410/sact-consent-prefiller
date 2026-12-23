@@ -28,6 +28,7 @@
 <main>
   <h1>SACT consent pre-filler</h1>
   <p class="lede">Fills in the national CRUK regimen-specific SACT consent forms for you, so less clinic time goes on writing the same details by hand.</p>
+  <p class="small" id="ver"></p>
   <div class="actions">
     <a class="btn primary" href="dist/sact-consent-prefiller.html">Open the tool</a>
     <a class="btn" href="dist/sact-consent-prefiller.html" download>Download it to use offline</a>
@@ -60,5 +61,11 @@
   <p>© 2026 Calum Polwart. Free for noncommercial use, including by the NHS, under the <a href="LICENSE.md">PolyForm Noncommercial License 1.0.0</a>; wider uses may be granted on request (see <a href="NOTICE.md">NOTICE</a>).</p>
   <p>This is an independent tool, not produced or endorsed by Cancer Research UK or the UK SACT Board. It depends on the layout of the CRUK forms and website, and comes without warranty.</p>
 </footer>
+<script>
+fetch('version.json', {cache:'no-store'}).then(r => r.json()).then(v => {
+  const t = [v.stable && 'Latest stable version: ' + v.stable.version, v.development && 'development: ' + v.development.version].filter(Boolean).join(' · ');
+  if (t) document.getElementById('ver').innerHTML = t + ' · <a href="CHANGELOG.md">what\'s changed</a>';
+}).catch(() => {});
+</script>
 </body>
 </html>
