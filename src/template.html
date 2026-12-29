@@ -208,7 +208,7 @@
 
 <div class="rightcol">
   <div class="toolbar" id="toolbar" style="display:none">
-    <span class="hint"><b>Boxes:</b> click once to tick, twice to strike through, three times to clear. <b>Blank lines:</b> click to type, Enter to finish.</span>
+    <span class="hint"><b>Boxes:</b> click once to tick, twice to strike through, three times to clear. <b>Blank lines:</b> click to type, Enter to finish. <b>Words:</b> double-click to strike through (e.g. "*delete as appropriate"), again to restore.</span>
     <button id="clearMarks">Clear ticks &amp; typing</button>
     <div class="row2">
       <button id="tickAll" class="primary">✓ I've discussed all the side effects and practicalities: tick them all</button>
@@ -251,7 +251,7 @@ const REPO = 'https://github.com/polc1410/sact-consent-prefiller';
 const UPDATE_URLS = ['https://polc1410.github.io/sact-consent-prefiller/version.json', 'https://raw.githubusercontent.com/polc1410/sact-consent-prefiller/main/version.json'];
 const verParts = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); return m ? m.slice(1).map(Number) : null; };
 const verNewer = (a, b) => { const x = verParts(a), y = verParts(b); if (!x || !y) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
-const verDev = v => { const x = verParts(v); return !!x && x[1] % 2 === 1; };   // odd minor number = development build
+const verDev = v => { const x = verParts(v); return !!x && x[2] % 2 === 1; };   // odd last number = development build
 const APP_LABEL = `Version ${APP.version}${verDev(APP.version) ? ' (development)' : ''}${APP.personal ? ', personal copy' : ''}`;
 
 // ================= settings =================
@@ -346,7 +346,7 @@ $('importFile').addEventListener('change', async e => {
   $('appVer').textContent = APP_LABEL.replace('Version ', 'v'); $('appVer').classList.toggle('dev', verDev(APP.version));
   const line = `${APP_LABEL}${built ? ', built ' + built : ''}`;
   $('footVer').innerHTML = `${esc(line)} · <a href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">what's changed</a>`;
-  $('verInfo').innerHTML = `${esc(line)}.${verDev(APP.version) ? ' Development builds are for testing: use a stable version (even middle number, e.g. 0.2.x) in clinic.' : ''}`;
+  $('verInfo').innerHTML = `${esc(line)}.${verDev(APP.version) ? ' Development builds are for testing: use a stable version (even last number, e.g. 0.1.2) in clinic.' : ''}`;
   $('updCheck').checked = S.updateCheck !== false;
   $('updCheck').addEventListener('change', () => { S.updateCheck = $('updCheck').checked; save(); });
 }
@@ -553,6 +553,7 @@ $('libSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { const
 let srcBytes = null, srcName = '', layout = null, meta = null;
 const marks = new Map();   // boxIndex -> 1 (ticked) | 2 (struck through)
 const texts = new Map();   // blankIndex -> typed text
+const struck = new Set();  // wordIndex of words struck through by double-click
 const drop = $('drop');
 drop.addEventListener('click', () => $('file').click());
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
@@ -564,7 +565,7 @@ let loadNote = '';
 async function loadFile(f, note = '') {
   loadNote = note;
   srcBytes = new Uint8Array(await f.arrayBuffer()); srcName = f.name.replace(/\.pdf$/i, '');
-  marks.clear(); texts.clear(); piSel.clear(); piTicked = false;
+  marks.clear(); texts.clear(); struck.clear(); piSel.clear(); piTicked = false;
   try { ({layout, meta} = await analyse(srcBytes.slice())); }
   catch (err) { $('formmeta').innerHTML = `<div class="msg bad">Couldn't read this PDF: ${esc(err.message)}</div>`; layout = null; return; }
   // remember the version last used, so an update is pointed out
@@ -586,9 +587,13 @@ function buildLines(items) {
     f.box = it.str === 'c' && size > 8 && Math.abs(it.width - size) < 1;   // Webdings "c" = empty tick box
     return f;
   });
-  frags.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  // read top to bottom, and left to right within a row: fragments of one line can sit a fraction of a point apart vertically
+  frags.sort((a, b) => b.y - a.y);
+  const rows = [];
+  for (const f of frags) { const r = rows[rows.length - 1]; if (r && r.y - f.y < 1.5) r.f.push(f); else rows.push({y:f.y, f:[f]}); }
+  const ordered = rows.flatMap(r => r.f.sort((a, b) => a.x - b.x));
   const lines = [];
-  for (const f of frags) {
+  for (const f of ordered) {
     // a tick box always starts its own line; otherwise join fragments separated by normal word spacing only
     const L = f.box ? null : lines.find(l => Math.abs(l.y - f.y) < 1.5 && f.x - l.x1 < (l.frags.length === 1 && l.frags[0].box ? 20 : 8) && f.x >= l.x0 - 1);
     if (L) { L.frags.push(f); L.x1 = Math.max(L.x1, f.x + f.w); } else lines.push({y:f.y, x0:f.x, x1:f.x + f.w, frags:[f]});
@@ -620,7 +625,8 @@ function footerMeta(p1) {
 async function analyse(bytes) {
   const doc = await pdfjsLib.getDocument({data:bytes, verbosity:0, isEvalSupported:false}).promise;
   const pages = [], sizes = [];
-  for (let n = 1; n <= doc.numPages; n++) { const p = await doc.getPage(n); const v = p.getViewport({scale:1}); sizes.push([v.width, v.height]); pages.push(buildLines((await p.getTextContent()).items)); }
+  const words = [];
+  for (let n = 1; n <= doc.numPages; n++) { const p = await doc.getPage(n); const v = p.getViewport({scale:1}); sizes.push([v.width, v.height]); const tc = await p.getTextContent(); pages.push(buildLines(tc.items)); words.push(...itemWords(tc.items, n - 1)); }
   // some templates leave writing lines in the text layer that are covered by the next section: ignore any with text on top
   const covered = (pg, self, y, x0, x1) => pg.some(l => l !== self && !l.isBlank && l.y - y < 11 && y - l.y < 15.5 && Math.min(l.x1, x1) - Math.max(l.x0, x0) > 0.5 * (x1 - x0) && !/_{3,}/.test(l.text));
   pages.forEach(pg => pg.forEach(l => { if (l.isBlank && covered(pg, l, l.y, l.x0, l.x1)) { l.isBlank = false; l.hidden = true; } }));
@@ -716,8 +722,30 @@ async function analyse(bytes) {
     !used.some(u => u.page === b.page && Math.abs(u.y - 1.5 - b.y) < 2.5 && u.x >= b.x0 - 6 && u.x <= b.x1 + 2) &&
     !/sign/i.test(b.label) &&
     !(b.page === 0 && lay.specialLines.some(l => Math.abs(l.y - b.y) < 2 && Math.abs(l.x0 - b.x0) < 4)));
+  lay.words = words;
   doc.destroy();
   return {layout:lay, meta:{...fm, isSact, sizes}};
+}
+// every word on the page with its position, so a double-click can strike it through ("*delete as appropriate")
+const measureCtx = document.createElement('canvas').getContext('2d');
+function itemWords(items, page) {
+  const out = [];
+  for (const it of items) {
+    const s = it.str, t = it.transform; if (!s || !s.trim() || t[1] || t[2]) continue;   // skip empty and rotated text
+    const size = Math.abs(t[3]) || it.height;
+    if (s === 'c' && size > 8 && Math.abs(it.width - size) < 1) continue;                // a tick box
+    // pdf.js gives the width of the whole fragment: share it out by measured character widths
+    measureCtx.font = `${size}px Arial, Helvetica, sans-serif`;
+    const k = it.width / (measureCtx.measureText(s).width || 1), at = i => t[4] + measureCtx.measureText(s.slice(0, i)).width * k;
+    for (const m of s.matchAll(/\S+/g)) {
+      let a = m.index, z = a + m[0].length;
+      while (a < z && /[(\["'‘“]/.test(s[a])) a++;          // leave brackets and punctuation round a word unstruck
+      while (z > a && /[)\]"'’”,.;:]/.test(s[z - 1])) z--;
+      if (z <= a || /^_+$/.test(s.slice(a, z))) continue;
+      out.push({page, x0:at(a), x1:at(z), y:t[5], size, text:s.slice(a, z)});
+    }
+  }
+  return out;
 }
 
 window.__sact = { get layout() { return layout; }, get meta() { return meta; } };
@@ -835,6 +863,8 @@ async function fill() {
     }
     if (m === 2) for (const s of b.segs) pg.drawLine({start:{x:s.x0 - 1, y:s.y + 3.6}, end:{x:s.x1 + 1, y:s.y + 3.6}, thickness:0.9, color:ink});
   });
+  // words struck through by double-click
+  for (const i of struck) { const w = L.words[i]; const y = w.y + w.size * 0.3; pages[w.page].drawLine({start:{x:w.x0 - 0.5, y}, end:{x:w.x1 + 0.5, y}, thickness:0.9, color:ink}); }
   // ticked CRUK patient information, as extra pages after the form
   for (const p of piPicked()) await piRender(doc, p);
   return doc.save();
@@ -852,7 +882,7 @@ async function refresh() {
     const t = [...marks.values()].filter(m => m === 1).length, x = [...marks.values()].filter(m => m === 2).length;
     updateTickAllLabel();
     const extra = nPages - meta.sizes.length;
-    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, texts.size && `${texts.size} typed`, extra && `+ ${extra} pages of patient information`].filter(Boolean).join(' · ');
+    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, struck.size && `${struck.size} word${struck.size > 1 ? 's' : ''} struck out`, texts.size && `${texts.size} typed`, extra && `+ ${extra} pages of patient information`].filter(Boolean).join(' · ');
   } catch (err) { $('status').innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; }
   rendering = false; if (again) { again = false; refresh(); }
 }
@@ -862,7 +892,8 @@ async function renderPages(bytes) {
     box.innerHTML = '';
     for (let n = 1; n <= doc.numPages; n++) {
       const fig = document.createElement('figure'); const cv = document.createElement('canvas'); cv.dataset.page = n - 1;
-      cv.addEventListener('click', onCanvasClick); cv.addEventListener('mousemove', onCanvasMove);
+      cv.addEventListener('click', onCanvasClick); cv.addEventListener('mousemove', onCanvasMove); cv.addEventListener('dblclick', onCanvasDbl);
+      cv.addEventListener('mousedown', e => { if (e.detail > 1) e.preventDefault(); });   // no text selection on double-click
       fig.appendChild(cv); box.appendChild(fig);
     }
   }
@@ -889,6 +920,16 @@ function boxAt(e) {
   return bd < 10 ? best : -1;
 }
 function onCanvasMove(e) { const box = boxAt(e) >= 0; e.currentTarget.classList.toggle('hot', box); e.currentTarget.classList.toggle('txt', !box && blankAt(e) >= 0); }
+function wordAt(e) {
+  const q = pt(e); if (!q) return -1; const {pi, x, y} = q;
+  return layout.words.findIndex(w => w.page === pi && x >= w.x0 - 1 && x <= w.x1 + 1 && y >= w.y - w.size * 0.25 && y <= w.y + w.size * 0.85);
+}
+function onCanvasDbl(e) {
+  if (boxAt(e) >= 0 || blankAt(e) >= 0) return;   // those keep their single-click behaviour
+  const i = wordAt(e); if (i < 0) return;
+  if (struck.has(i)) struck.delete(i); else struck.add(i);
+  schedule(0);
+}
 function onCanvasClick(e) {
   const i = boxAt(e);
   if (i >= 0) { if (i === layout.leaflet) piTicked = false; const s = (marks.get(i) || 0) + 1; if (s > 2) marks.delete(i); else marks.set(i, s); schedule(0); return; }
@@ -906,7 +947,7 @@ function openEditor(cv, i) {
   inp.addEventListener('blur', () => inp.commit());
   cv.parentElement.appendChild(inp); inp.focus(); editor = inp;
 }
-$('clearMarks').addEventListener('click', () => { if ((marks.size || texts.size) && !confirm('Clear all ticks, strike-throughs and typed text?')) return; marks.clear(); texts.clear(); piTicked = false; schedule(0); });
+$('clearMarks').addEventListener('click', () => { if ((marks.size || texts.size || struck.size) && !confirm('Clear all ticks, strike-throughs and typed text?')) return; marks.clear(); texts.clear(); struck.clear(); piTicked = false; schedule(0); });
 
 // ================= tick them all =================
 function tickAll(force) {

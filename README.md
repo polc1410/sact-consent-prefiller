@@ -13,7 +13,7 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 - **Always the current form.** "Browse CRUK forms…" reads the live list on [cruk.org/sact_consent](https://cruk.org/sact_consent) (about 550 forms), with search, tumour-group filter and favourites. It tells you when a form has a new version since you last used it, and warns when a form is past its review date.
 - **Your details, once.** Your name and job title, your consultants (oncologists / haematologists) and the hospital/Trust for each chemo unit are set up once in Settings and filled in automatically. For delegated consent the Responsible consultant box holds the consultant and your name goes in Health professional details; if you take consent in your own right you can choose to appear side by side with the consultant.
 - **Patient details from your EPR.** Copy the patient banner in the EPR and switch back: the page reads the clipboard (with your permission) and picks out name, date of birth and NHS number (with a check-digit test) for you to confirm. Or leave it blank and use addressograph labels.
-- **Tick boxes.** Click a box once to tick, twice to strike the item through (e.g. fertility items that don't apply), three times to clear. One button ticks every side effect and the "I have discussed…" statements; you can then untick or strike individual items.
+- **Tick boxes.** Click a box once to tick, twice to strike the item through (e.g. fertility items that don't apply), three times to clear. Double-click a single word to strike it through, for "\*delete as appropriate" choices; double-click again to restore it. One button ticks every side effect and the "I have discussed…" statements; you can then untick or strike individual items.
 - **Typing on the form.** Click any blank writing line on the preview to type on it (long text runs onto the next line). Special requirements (e.g. height, weight, when treatment is booked) wrap across their lines.
 - **Patient information.** Finds the matching CRUK patient information page(s) for the regimen, either a regimen page or one per drug. Tick a page and its text is fetched from CRUK and added as extra pages after the consent form, so one print gives the patient everything; ticking also ticks the form's "Information leaflet" box. Each added page names its CRUK source and print date.
 - **Ready for a digital signature.** Everything is drawn into the page itself, and an empty signature box is placed on the health professional's "Signed" line. Signing in Adobe with a digital ID then seals the document.
@@ -56,11 +56,11 @@ npm test             # downloads two live forms from CRUK and fills them (needs 
 
 ## Versions and updates
 
-The version is shown in the header and footer. Below 1.0 until reviewed by CRUK and Guy's and St Thomas'; **even minor numbers are stable** (0.2.x), **odd are development builds** (0.1.x, shown as "development"). See [CHANGELOG.md](CHANGELOG.md).
+The version is shown in the header and footer. Below 1.0 until reviewed by CRUK and Guy's and St Thomas'. **An even last number is a stable version** (0.1.2, 0.1.4) for use in clinic; **an odd last number is a development build** (0.1.1, 0.1.3), shown as "development", where the next stable version is worked on. See [CHANGELOG.md](CHANGELOG.md).
 
 When it opens, the tool reads [`version.json`](version.json) from the `main` branch, via GitHub Pages (or raw.githubusercontent.com if Pages can't be reached) and shows a banner if a newer version is available; red if the copy is older than the latest security fix. Stable copies only hear about stable releases. Each filled PDF records the tool version in its document properties (Producer/Creator).
 
-To release a version: set `version` in `package.json`, run `npm run build`, add a CHANGELOG entry, update `version.json` (`stable` or `development`, and `security` if it fixes a security problem), then merge to `main` and tag it (`v0.2.0`). Work in progress lives on other branches (e.g. `main-0.1.1`); `main` is the only source for the update check and its download links, so a version is only announced once it is on `main`.
+To release a version: set `version` in `package.json`, run `npm run build`, add a CHANGELOG entry, update `version.json` (`stable` or `development`, and `security` if it fixes a security problem), then merge to `main` and tag it (`v0.1.2`). Work in progress lives on other branches (e.g. `main-0.1.1`); `main` is the only source for the update check and its download links, so a version is only announced once it is on `main`.
 
 ## No warranty
 
