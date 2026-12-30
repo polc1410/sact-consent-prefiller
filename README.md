@@ -16,16 +16,34 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 - **Tick boxes.** Click a box once to tick, twice to strike the item through (e.g. fertility items that don't apply), three times to clear. Double-click a single word to strike it through, for "\*delete as appropriate" choices; double-click again to restore it. One button ticks every side effect and the "I have discussed…" statements; you can then untick or strike individual items.
 - **Typing on the form.** Click any blank writing line on the preview to type on it (long text runs onto the next line). Special requirements (e.g. height, weight, when treatment is booked) wrap across their lines.
 - **Patient information.** Finds the matching CRUK patient information page(s) for the regimen, either a regimen page or one per drug. Tick a page and its text is fetched from CRUK and added as extra pages after the consent form, so one print gives the patient everything; ticking also ticks the form's "Information leaflet" box. Each added page names its CRUK source and print date.
+- **Less paper.** The "Guidance for health professionals" page is left out by default, with a note on the page before saying where to read it. Patient information leaflets start on a new sheet when printing double-sided. Both can be turned off under the Download button.
 - **Ready for a digital signature.** Everything is drawn into the page itself, and an empty signature box is placed on the health professional's "Signed" line. Signing in Adobe with a digital ID then seals the document.
 
 ## Privacy and safety
 
 - It is one HTML file that runs entirely in the browser. There is no server and no account.
 - It downloads from CRUK: the list of forms, the forms themselves, the drug A–Z and patient information pages. When it opens it also reads one small file from this project's GitHub site to see whether a newer version exists (this can be turned off in Settings). Nothing is uploaded, and nothing about you or your patients is sent.
-- Patient details are never stored. They are cleared by "New patient" or when another form is loaded. Only your own settings (name, oncologists, units, favourites) are kept, in the browser on that computer.
+- Patient details are never stored. They are cleared by "New patient" or when another form is loaded. Only your own settings are kept, in the browser on that computer: see [What this tool stores on this computer](#what-this-tool-stores-on-this-computer).
 - It finds each field by reading the form's printed labels rather than fixed positions, so it copes with different regimens and new versions. If it can't find a field it says so and leaves it blank rather than guessing. **Always look over the filled form before use.**
 - Ticks and clinical judgement remain the clinician's. The "tick them all" button is a convenience, not a substitute for the discussion it records.
 - Before using it for electronic sending or signing, check your organisation's consent and information governance policies and the [UK SACT Board / CRUK guidance on electronic consent](https://cruk.org/sact_consent).
+
+## What this tool stores on this computer
+
+| What | Where in the browser | Personal data? |
+|---|---|---|
+| Your settings: name and job title, consultants, chemo units (name, Trust, contact), favourites, form versions seen, on/off options | `localStorage`, key `sactConsentPrefill.v2` | Yes: staff details you entered |
+| Copy of CRUK's form list | `localStorage`, key `sactConsentPrefill.crukList` | No |
+| Copy of CRUK's drug A–Z list | `localStorage`, key `sactConsentPrefill.piList` | No |
+| The forms folder you chose, if any | IndexedDB database `sactConsentPrefill` | No |
+| **Patient details** | **Not stored.** Held in the page's memory only; cleared by "New patient", another form, or closing the page | – |
+
+- No cookies, tracking or analytics. Nothing is uploaded. The tool contacts only Cancer Research UK (form list, forms, drug A–Z, patient information pages) and, for the version check, this project's GitHub site, which is sent nothing about you or your patients and can be turned off in Settings.
+- The author never receives any data. What is entered stays in that browser, and the person or organisation using the tool is responsible for it, as with any local software.
+- This storage only remembers what the user typed in so it can be filled in for them. It appears to fall within the "strictly necessary" exemption of PECR (the UK's cookie rules), so no consent banner is used. Your IG team or DPO should confirm this for your organisation.
+- **Moving between computers:** settings are kept under your own login. Whether they follow you to another PC depends on how your organisation sets up browser profiles; if not, use Export/Import in Settings. Only where a shared or generic login is used could someone else see them (staff details, never patient details).
+- **Clearing it:** Settings → "Clear all my settings from this computer" removes all of the above.
+- **Hosted copies:** browsers share storage between pages at the same site. Every GitHub Pages site under `polc1410.github.io` counts as one site, so another page published there could read these settings. A copy hosted on an NHS intranet or its own domain avoids this.
 
 ## Using it
 
@@ -49,7 +67,8 @@ node src/build.js --personal my-defaults.local.js my-prefiller.html
 ```
 npm install
 npm run build        # writes dist/sact-consent-prefiller.html
-npm test             # update-check test (offline), then live CRUK forms: fills CAPOX and a breast form, and strikes words on Abemaciclib
+npm test             # update-check test (offline), then live CRUK forms: fills CAPOX, a breast form and two haematology forms,
+                     # strikes words on Abemaciclib, and checks the printing options on Bevacizumab CAPOX
                      # (needs Chromium: npx playwright install chromium)
 ```
 

@@ -7,10 +7,20 @@ Version numbers follow `major.minor.patch`. Until the tool has been reviewed by 
 
 Security fixes are marked **Security**.
 
+## 0.1.4 – 2026-12-30
+
+Stable version (developed as 0.1.3). Less paper, and works with more of CRUK's forms.
+
+- Older-format forms (e.g. Bendamustine – Rituximab for CLL): the guidance page is now recognised when its heading is split over two lines, and the version and review date are read from "Date of issue and version:" footers and from footers with small slips ("June--25", "Oct -27", no colon, month in full). Empty pages after the guidance page are left out with it. Checked against every form on CRUK's list: all 532 regimen forms now have the guidance page found and the version read. (#8)
+- Says what the tool stores on the computer (README, landing page and Settings), and adds "Clear all my settings from this computer" to Settings. (#5)
+- Leaves out the "Guidance for health professionals" page (on by default), with a note at the foot of the page before: "The next page (Guidance for health professionals) has been omitted intentionally to save printing costs. It can be accessed at:" and the form's own CRUK address (or cruk.org/sact_consent for a form opened from a file). (#2)
+- Starts each patient information leaflet on a new sheet for double-sided printing (on by default), adding a plain blank page where needed. The PDF also asks the viewer for double-sided printing at full size; Adobe Acrobat and Reader use this, browsers' built-in viewers mostly don't, so double-sided may still need choosing in the print dialog. (#3)
+- Fix: on some haematology forms (e.g. ATRA, Mitoxantrone, Hydroxycarbamide, High dose Cytarabine and Amsacrine, Midostaurin) the Health professional details were left blank, because the left-hand heading "The following written information has been provided:" was read as part of the same line. On Midostaurin the consultant's job title is now written even though the form has no writing line for it. Checked on 33 forms: every field is found on all of them. (#6)
+- Adds tests for the printing options and for clearing settings.
+
 ## 0.1.2 – 2026-12-30
 
 First stable version (developed as 0.1.1).
-
 
 - Shows its version number in the header, footer and Settings, with the build date. Personal pre-configured copies say "personal copy". (#4)
 - Checks for a newer version when it opens, by reading one small file (`version.json`) from the tool's GitHub site. Stable copies are only told about stable versions. A copy older than the latest security fix shows a red banner. Nothing about the user or patients is sent, and it fails silently when offline or blocked. It can be turned off in Settings. (#4)
