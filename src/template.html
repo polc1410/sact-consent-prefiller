@@ -634,7 +634,10 @@ function buildLines(items) {
 const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
 function footerMeta(p1) {
   const foot = p1.filter(l => l.y < 80).map(l => l.text).join(' | ');
-  const m = /Date of issue:\s*([A-Za-z]{3,4}-\d{2}).*?Version:?\s*([\w.]+?)[;,|\s].*?(?:Review date:\s*)?([A-Za-z]{3,4}-\d{2})/.exec(foot);
+  // tolerant of slips seen in CRUK footers: "Date of issue May-26" (no colon), "June--25", "Oct -27"
+  const D = '([A-Za-z]{3,9}\\s*-+\\s*\\d{2})', tidy = d => d && d.replace(/\s*-+\s*/, '-');
+  const m = new RegExp(`Date of issue(?: and version)?:?\\s*${D}.*?Version:?\\s*([\\w.]+?)[;,|\\s].*?(?:Review date:?\\s*)?${D}`).exec(foot);
+  if (m) { m[1] = tidy(m[1]); m[3] = tidy(m[3]); }
   const chk = p1.find(l => l.y < 80 && /latest version/i.test(l.text));
   const tl = chk && p1.find(l => l.y < chk.y - 3 && l.y > chk.y - 16 && Math.abs(l.x0 - chk.x0) < 10);
   const regimen = tl ? tl.text.replace(/\s*\d+\s*of\s*\d+$/, '').trim() : '';
@@ -755,13 +758,18 @@ async function analyse(bytes) {
     !(b.page === 0 && lay.specialLines.some(l => Math.abs(l.y - b.y) < 2 && Math.abs(l.x0 - b.x0) < 4)));
   lay.words = words;
   // the "Guidance for health professionals" page, and room for a note at the foot of the page before it (#2)
-  const g = pages.findIndex((pg, i) => i > 0 && pg.some(l => /^Guidance for health professionals/i.test(l.text)));
+  // older templates split the heading over two lines ("Guidance for health" / "professionals (to be read…"), so match its start near the top
+  const g = pages.findIndex((pg, i) => i > 0 && pg.some(l => /^Guidance for health( professionals)?\b/i.test(l.text) && l.y > sizes[i][1] - 120));
   if (g > 0) {
     const pg = pages[g - 1], foot = pg.find(l => /^To be retained in patient notes/i.test(l.text));
-    const top = foot ? foot.y + 10 : 66;
+    const top = foot ? foot.y + 17 : 72;   // the footer rule sits about 13-15pt above "To be retained in patient notes"
     const leftX = Math.min(...pg.filter(l => l.y > top).map(l => l.x0)), split = sizes[g - 1][0] / 2;
     const above = pg.filter(l => l.y > top && l.x0 < split).map(l => l.y);
-    lay.guide = {page:g, notePage:g - 1, x:leftX, w:split - leftX - 16, yTop:(above.length ? Math.min(...above) : top + 40) - 9, yBottom:top};
+    // some forms end with an empty page after the guidance (just the footer and label box): leave those out too
+    const empty = pg => { const f = pg.find(l => /^To be retained in patient notes/i.test(l.text)); const t = f ? f.y + 10 : 66;
+      return !pg.some(l => l.y > t && !/^Patient identifier\/label/i.test(l.text) && !/^\d+ of \d+$/.test(l.text)); };
+    const after = []; for (let i = g + 1; i < pages.length && empty(pages[i]); i++) after.push(i);
+    lay.guide = {page:g, notePage:g - 1, x:leftX, w:split - leftX - 16, yTop:(above.length ? Math.min(...above) : top + 40) - 3, yBottom:top, emptyAfter:after};
   }
   doc.destroy();
   return {layout:lay, meta:{...fm, isSact, sizes}};
@@ -922,8 +930,10 @@ async function fill() {
       if (cur) out.push(cur); return out;
     };
     for (;; size -= 0.25) { rows = wrapTo(size); if (rows.length * size * 1.2 <= G.yTop - G.yBottom || size <= 5) break; }
-    rows.forEach((t, k) => pages[G.notePage].drawText(t, {x:G.x, y:G.yTop - (k + 1) * size * 1.2 + 2, size, font, color:rgb(0.25, 0.25, 0.3)}));
-    doc.removePage(G.page); outMap.splice(G.page, 1);
+    // centre the note in the free space, clear of boxes above and the footer rule below (layouts differ between templates)
+    const lh = size * 1.2, top = (G.yTop + G.yBottom) / 2 + rows.length * lh / 2;
+    rows.forEach((t, k) => pages[G.notePage].drawText(t, {x:G.x, y:top - (k + 1) * lh + 2, size, font, color:rgb(0.25, 0.25, 0.3)}));
+    for (const i of [...G.emptyAfter].reverse().concat(G.page)) { doc.removePage(i); outMap.splice(i, 1); }
   }
   // ticked CRUK patient information, as extra pages after the form; each starts on a new sheet if asked (#3)
   const odd = S.oddStart !== false, picked = piPicked();

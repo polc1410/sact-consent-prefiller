@@ -51,6 +51,15 @@ const path = require('path'), fs = require('fs');
   r = await out('options-off');
   check(!r.doc.getPages().some(blank) && !r.prefs, 'options off: guidance page kept, no blank pages, no print preferences');
 
+  // an older template (CLL Bendamustine – Rituximab, v3): the heading is split over two lines and the footer says "Date of issue and version:"
+  await page.check('#omitGuide');
+  await page.click('#openCruk'); await page.fill('#crukSearch', 'Bendamustine');
+  await page.locator('#crukList .it', {hasText:/Bendamustine . Rituximab/}).filter({has:page.locator('small', {hasText:/CLL|Chronic Lymphocytic/i})}).first().click();
+  await page.waitForFunction(() => /Bendamustine/.test(document.getElementById('formmeta').textContent) && /tick boxes/.test(document.getElementById('formmeta').textContent), null, {timeout:60000});
+  const old = await page.evaluate(() => ({pages:window.__sact.meta.sizes.length, version:window.__sact.meta.version, guide:!!window.__sact.layout.guide}));
+  r = await out('older-template');
+  check(old.guide && old.version && r.n === old.pages - 1, `older template: version ${old.version} read, guidance page left out (${r.n} of ${old.pages} pages)`);
+
   if (errors.length) { console.log('Page errors:', errors); failed++; }
   await browser.close();
   console.log(failed ? `${failed} problem(s)` : 'All passed. The PDFs are in tests/output for a visual check.');

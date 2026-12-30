@@ -9,6 +9,7 @@ Security fixes are marked **Security**.
 
 ## 0.1.3 (development, to be released as 0.1.4)
 
+- Older-format forms (e.g. Bendamustine – Rituximab for CLL): the guidance page is now recognised when its heading is split over two lines, and the version and review date are read from "Date of issue and version:" footers and from footers with small slips ("June--25", "Oct -27", no colon, month in full). Empty pages after the guidance page are left out with it. Checked against every form on CRUK's list: all 532 regimen forms now have the guidance page found and the version read. (#8)
 - Says what the tool stores on the computer (README, landing page and Settings), and adds "Clear all my settings from this computer" to Settings. (#5)
 - Leaves out the "Guidance for health professionals" page (on by default), with a note at the foot of the page before: "The next page (Guidance for health professionals) has been omitted intentionally to save printing costs. It can be accessed at:" and the form's own CRUK address (or cruk.org/sact_consent for a form opened from a file). (#2)
 - Starts each patient information leaflet on a new sheet for double-sided printing (on by default), adding a plain blank page where needed. The PDF also asks the viewer for double-sided printing at full size; Adobe Acrobat and Reader use this, browsers' built-in viewers mostly don't, so double-sided may still need choosing in the print dialog. (#3)
