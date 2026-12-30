@@ -304,7 +304,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 // ================= version =================
-const APP = {"version":"0.1.2","built":"2026-12-30","personal":false}; // APPINFO (filled in by build.js)
+const APP = {"version":"0.1.3","built":"2026-12-30","personal":false}; // APPINFO (filled in by build.js)
 const REPO = 'https://github.com/polc1410/sact-consent-prefiller';
 const UPDATE_URLS = ['https://polc1410.github.io/sact-consent-prefiller/version.json', 'https://raw.githubusercontent.com/polc1410/sact-consent-prefiller/main/version.json'];
 const verParts = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); return m ? m.slice(1).map(Number) : null; };
@@ -694,6 +694,13 @@ async function analyse(bytes) {
   const blankBelow = (pg, L, dx = 25, range = 60) => pg.filter(l => l.isBlank && l.y < L.y - 2 && l.y > L.y - range && Math.abs(l.x0 - L.x0) < dx).sort((a, b) => b.y - a.y)[0];
   const at = b => b ? {x:b.x0 + 3, y:b.y + 1.5} : null;
   let curPage = null;   // lines of the page being searched, for blanks that sit apart from their label
+  const findWithin = (pg, re) => {
+    for (const l of pg) for (let k = 1; k < l.frags.length; k++) {
+      const t = l.frags.slice(k).map(f => f.s).join(' ').replace(/\s+/g, ' ').trim();
+      if (re.test(t)) return {x0:l.frags[k].x, x1:l.x1, y:l.y, text:t};
+    }
+    return null;
+  };
   const sameLine = L => {
     if (!L) return null; if (L.blankX != null) return {x:L.blankX + 3, y:L.y + 1.5};
     const b = (curPage || []).find(l => l.isBlank && Math.abs(l.y - L.y) < 2 && l.x0 > L.x1 - 1 && l.x0 < L.x1 + 45);
@@ -707,7 +714,8 @@ async function analyse(bytes) {
   if (rc) {
     const nm = find(p1, /^Name:/, l => l.y < rc.y && l.y > rc.y - 40 && Math.abs(l.x0 - rc.x0) < 10);
     const jt = find(p1, /^Job title:/, l => l.y < rc.y && l.y > rc.y - 60 && Math.abs(l.x0 - rc.x0) < 10);
-    const a = sameLine(nm), c = sameLine(jt);
+    // some forms (e.g. Midostaurin) print "Job title:" with no writing line: write it in line with the name
+    const a = sameLine(nm), c = sameLine(jt) || (a && jt ? {x:a.x, y:jt.y + 1.5} : null);
     if (a && c) {
       const lineEnd = L => { const b = p1.filter(l => l.isBlank && Math.abs(l.y - L.y) < 2 && l.x0 >= L.x0 && l.x0 < L.x1 + 45).sort((p, q) => q.x1 - p.x1)[0]; return Math.max(L.x1, b ? b.x1 : 0); };
       lay.team = {x0:Math.max(a.x, c.x), x1:Math.max(lineEnd(nm), lineEnd(jt)), nameY:a.y, titleY:c.y};
@@ -725,7 +733,8 @@ async function analyse(bytes) {
   pages.forEach((pg, pi) => {
     curPage = pg;
     const L = find(pg, /^Patient identifier\/label/i); if (L) lay.labels.push({page:pi, x:L.x0, y:L.y});
-    const H = find(pg, /^Health professional details/i);
+    // on some forms the left-hand heading runs up to this one and is read as the same line: look inside lines too
+    const H = find(pg, /^Health professional details/i) || findWithin(pg, /^Health professional details/i);
     if (H && !lay.hp) { const col = l => Math.abs(l.x0 - H.x0) < 6 && l.y < H.y && l.y > H.y - 120;
       const sg = find(pg, /^Signed/i, col);
       const sgEnd = sg && Math.max(sg.x1, ...pg.filter(l => l.isBlank && Math.abs(l.y - sg.y) < 2 && l.x0 >= sg.x0 && l.x0 < sg.x1 + 45).map(l => l.x1));
@@ -806,7 +815,7 @@ function itemWords(items, page) {
   return out;
 }
 
-window.__sact = { get layout() { return layout; }, get meta() { return meta; } };
+window.__sact = { get layout() { return layout; }, get meta() { return meta; }, buildLines };
 function showMeta() {
   const out = [], L = layout;
   if (!meta.isSact) out.push(`<div class="msg bad">This doesn't look like a CRUK SACT consent form. Fields may not be found.</div>`);

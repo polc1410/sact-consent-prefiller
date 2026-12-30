@@ -7,6 +7,9 @@ Version numbers follow `major.minor.patch`. Until the tool has been reviewed by 
 
 Security fixes are marked **Security**.
 
+## 0.1.3 (development, to be released as 0.1.4)
+
+- Fix: on some haematology forms (e.g. ATRA, Mitoxantrone, Hydroxycarbamide, High dose Cytarabine and Amsacrine, Midostaurin) the Health professional details were left blank, because the left-hand heading "The following written information has been provided:" was read as part of the same line. On Midostaurin the consultant's job title is now written even though the form has no writing line for it. Checked on 33 forms: every field is found on all of them. (#6)
 ## 0.1.2 – 2026-12-30
 
 First stable version (developed as 0.1.1).
