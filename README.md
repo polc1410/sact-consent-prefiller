@@ -16,6 +16,7 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 - **Tick boxes.** Click a box once to tick, twice to strike the item through (e.g. fertility items that don't apply), three times to clear. Double-click a single word to strike it through, for "\*delete as appropriate" choices; double-click again to restore it. One button ticks every side effect and the "I have discussed…" statements; you can then untick or strike individual items.
 - **Typing on the form.** Click any blank writing line on the preview to type on it (long text runs onto the next line). Special requirements (e.g. height, weight, when treatment is booked) wrap across their lines.
 - **Patient information.** Finds the matching CRUK patient information page(s) for the regimen, either a regimen page or one per drug. Tick a page and its text is fetched from CRUK and added as extra pages after the consent form, so one print gives the patient everything; ticking also ticks the form's "Information leaflet" box. Each added page names its CRUK source and print date.
+- **Less paper.** The "Guidance for health professionals" page is left out by default, with a note on the page before saying where to read it. Patient information leaflets start on a new sheet when printing double-sided. Both can be turned off under the Download button.
 - **Ready for a digital signature.** Everything is drawn into the page itself, and an empty signature box is placed on the health professional's "Signed" line. Signing in Adobe with a digital ID then seals the document.
 
 ## Privacy and safety
@@ -49,7 +50,8 @@ node src/build.js --personal my-defaults.local.js my-prefiller.html
 ```
 npm install
 npm run build        # writes dist/sact-consent-prefiller.html
-npm test             # update-check test (offline), then live CRUK forms: fills CAPOX and a breast form, and strikes words on Abemaciclib
+npm test             # update-check test (offline), then live CRUK forms: fills CAPOX, a breast form and two haematology forms,
+                     # strikes words on Abemaciclib, and checks the printing options on Bevacizumab CAPOX
                      # (needs Chromium: npx playwright install chromium)
 ```
 

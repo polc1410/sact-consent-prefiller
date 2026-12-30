@@ -175,6 +175,8 @@
       <button id="print" disabled>Open to print</button>
       <button id="newPt">New patient</button>
     </div>
+    <label class="check"><input type="checkbox" id="omitGuide"> Leave out the "Guidance for health professionals" page <span class="hint">(a note on the page before says where to find it)</span></label>
+    <label class="check"><input type="checkbox" id="oddStart"> Start patient information on a new sheet <span class="hint">(for double-sided printing: choose double-sided in the print dialog)</span></label>
     <div id="status"></div>
     <div class="note">"New patient" clears patient details, ticks, strike-throughs and typed text. They're also cleared when you load another form.</div>
   </section>
@@ -434,6 +436,8 @@ async function checkUpdate() {
 }
 setTimeout(checkUpdate, 1200);
 
+for (const k of ['omitGuide', 'oddStart']) { $(k).checked = S[k] !== false; $(k).addEventListener('change', () => { S[k] = $(k).checked; save(); schedule(0); }); }
+
 $('mDate').value = new Date().toISOString().slice(0,10);
 ['pSurname','pFirst','pDob','pNhs','pSpecial','mDate'].forEach(id => $(id).addEventListener('input', schedule));
 ['pLabels','mDateOn','mSigBox'].forEach(id => $(id).addEventListener('change', schedule));
@@ -612,6 +616,8 @@ let srcBytes = null, srcName = '', layout = null, meta = null;
 const marks = new Map();   // boxIndex -> 1 (ticked) | 2 (struck through)
 const texts = new Map();   // blankIndex -> typed text
 const struck = new Set();  // wordIndex of words struck through by double-click
+let srcUrl = '';           // where the form came from, when downloaded from CRUK
+let outMap = [], outInfo = {};   // output page -> form page (-1 for added pages), and what was added or left out
 const drop = $('drop');
 drop.addEventListener('click', () => $('file').click());
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
@@ -620,8 +626,8 @@ drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('
 $('file').addEventListener('change', e => e.target.files[0] && loadFile(e.target.files[0]));
 
 let loadNote = '';
-async function loadFile(f, note = '') {
-  loadNote = note;
+async function loadFile(f, note = '', url = '') {
+  loadNote = note; srcUrl = url;
   srcBytes = new Uint8Array(await f.arrayBuffer()); srcName = f.name.replace(/\.pdf$/i, '');
   marks.clear(); texts.clear(); struck.clear(); piSel.clear(); piTicked = false;
   try { ({layout, meta} = await analyse(srcBytes.slice())); }
@@ -790,6 +796,15 @@ async function analyse(bytes) {
     !/sign/i.test(b.label) &&
     !(b.page === 0 && lay.specialLines.some(l => Math.abs(l.y - b.y) < 2 && Math.abs(l.x0 - b.x0) < 4)));
   lay.words = words;
+  // the "Guidance for health professionals" page, and room for a note at the foot of the page before it (#2)
+  const g = pages.findIndex((pg, i) => i > 0 && pg.some(l => /^Guidance for health professionals/i.test(l.text)));
+  if (g > 0) {
+    const pg = pages[g - 1], foot = pg.find(l => /^To be retained in patient notes/i.test(l.text));
+    const top = foot ? foot.y + 10 : 66;
+    const leftX = Math.min(...pg.filter(l => l.y > top).map(l => l.x0)), split = sizes[g - 1][0] / 2;
+    const above = pg.filter(l => l.y > top && l.x0 < split).map(l => l.y);
+    lay.guide = {page:g, notePage:g - 1, x:leftX, w:split - leftX - 16, yTop:(above.length ? Math.min(...above) : top + 40) - 9, yBottom:top};
+  }
   doc.destroy();
   return {layout:lay, meta:{...fm, isSact, sizes}};
 }
@@ -932,8 +947,38 @@ async function fill() {
   });
   // words struck through by double-click
   for (const i of struck) { const w = L.words[i]; const y = w.y + w.size * 0.3; pages[w.page].drawLine({start:{x:w.x0 - 0.5, y}, end:{x:w.x1 + 0.5, y}, thickness:0.9, color:ink}); }
-  // ticked CRUK patient information, as extra pages after the form
-  for (const p of piPicked()) await piRender(doc, p);
+  // leave out the "Guidance for health professionals" page, with a note on the page before (#2)
+  outMap = pages.map((p, i) => i);
+  if (S.omitGuide !== false && L.guide) {
+    const G = L.guide, url = (srcUrl || 'cruk.org/sact_consent').replace(/^https?:\/\//, '');
+    const msg = 'The next page (Guidance for health professionals) has been omitted intentionally to save printing costs. It can be accessed at: ';
+    let size = 7, rows;
+    const wrapTo = (size) => {   // words, then the URL broken after "/" where needed
+      const out = []; let cur = '';
+      const tokens = msg.trim().split(' ').concat(url.split(/(?<=\/)/).map((t, k) => (k ? '\u0000' : '') + t));
+      for (const tk of tokens) {
+        const glue = tk.startsWith('\u0000') ? '' : (cur ? ' ' : ''), t = tk.replace('\u0000', '');
+        const n = cur + glue + t;
+        if (!cur || font.widthOfTextAtSize(n, size) <= G.w) cur = n; else { out.push(cur); cur = t; }
+      }
+      if (cur) out.push(cur); return out;
+    };
+    for (;; size -= 0.25) { rows = wrapTo(size); if (rows.length * size * 1.2 <= G.yTop - G.yBottom || size <= 5) break; }
+    rows.forEach((t, k) => pages[G.notePage].drawText(t, {x:G.x, y:G.yTop - (k + 1) * size * 1.2 + 2, size, font, color:rgb(0.25, 0.25, 0.3)}));
+    doc.removePage(G.page); outMap.splice(G.page, 1);
+  }
+  // ticked CRUK patient information, as extra pages after the form; each starts on a new sheet if asked (#3)
+  const odd = S.oddStart !== false, picked = piPicked();
+  outInfo = {omitted:S.omitGuide !== false && !!L.guide, blanks:0, info:0};
+  for (const p of picked) {
+    if (odd && doc.getPageCount() % 2 === 1) { doc.addPage([pages[0].getWidth(), pages[0].getHeight()]); outInfo.blanks++; }
+    const before = doc.getPageCount(); await piRender(doc, p); outInfo.info += doc.getPageCount() - before;
+  }
+  while (outMap.length < doc.getPageCount()) outMap.push(-1);
+  if (odd && picked.length) {   // ask the PDF viewer for double-sided printing at full size (Acrobat honours this; browsers mostly don't)
+    const vp = doc.catalog.getOrCreateViewerPreferences();
+    vp.setDuplex(PDFLib.Duplex.DuplexFlipLongEdge); vp.setPrintScaling(PDFLib.PrintScaling.None);
+  }
   return doc.save();
 }
 
@@ -948,8 +993,9 @@ async function refresh() {
     const nPages = await renderPages(lastOut.slice());
     const t = [...marks.values()].filter(m => m === 1).length, x = [...marks.values()].filter(m => m === 2).length;
     updateTickAllLabel();
-    const extra = nPages - meta.sizes.length;
-    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, struck.size && `${struck.size} word${struck.size > 1 ? 's' : ''} struck out`, texts.size && `${texts.size} typed`, extra && `+ ${extra} pages of patient information`].filter(Boolean).join(' · ');
+    const I = outInfo;
+    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, struck.size && `${struck.size} word${struck.size > 1 ? 's' : ''} struck out`, texts.size && `${texts.size} typed`,
+      I.omitted && 'guidance page left out', I.info && `+ ${I.info} pages of patient information`, I.blanks && `+ ${I.blanks} blank page${I.blanks > 1 ? 's' : ''} for double-sided printing`, `${nPages} pages`].filter(Boolean).join(' · ');
   } catch (err) { $('status').innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; }
   rendering = false; if (again) { again = false; refresh(); }
 }
@@ -958,7 +1004,7 @@ async function renderPages(bytes) {
   if (box.querySelectorAll('canvas').length !== doc.numPages) {
     box.innerHTML = '';
     for (let n = 1; n <= doc.numPages; n++) {
-      const fig = document.createElement('figure'); const cv = document.createElement('canvas'); cv.dataset.page = n - 1;
+      const fig = document.createElement('figure'); const cv = document.createElement('canvas');
       cv.addEventListener('click', onCanvasClick); cv.addEventListener('mousemove', onCanvasMove); cv.addEventListener('dblclick', onCanvasDbl);
       cv.addEventListener('mousedown', e => { if (e.detail > 1) e.preventDefault(); });   // no text selection on double-click
       fig.appendChild(cv); box.appendChild(fig);
@@ -970,10 +1016,11 @@ async function renderPages(bytes) {
     const off = document.createElement('canvas'); off.width = vp.width; off.height = vp.height;
     await p.render({canvasContext:off.getContext('2d'), viewport:vp}).promise;
     const cv = cvs[n - 1]; cv.width = vp.width; cv.height = vp.height; cv.getContext('2d').drawImage(off, 0, 0);
+    cv.dataset.page = outMap[n - 1] ?? -1;   // which form page this is (-1: an added page)
   }
   const n = doc.numPages; doc.destroy(); return n;
 }
-function pt(e) { const cv = e.currentTarget, pi = +cv.dataset.page, r = cv.getBoundingClientRect(); if (!meta.sizes[pi]) return null; const [W, H] = meta.sizes[pi];
+function pt(e) { const cv = e.currentTarget, pi = +cv.dataset.page, r = cv.getBoundingClientRect(); if (pi < 0 || !meta.sizes[pi]) return null; const [W, H] = meta.sizes[pi];
   return {pi, x:(e.clientX - r.left) / r.width * W, y:H - (e.clientY - r.top) / r.height * H}; }
 function blankAt(e) {
   const q = pt(e); if (!q) return -1; const {pi, x, y} = q;
@@ -1285,7 +1332,7 @@ async function downloadCruk(x) {
     const blob = await r.blob();
     const name = decodeURIComponent(x.url.split('/').pop().split('?')[0]);
     $('cruk').close();
-    await loadFile(new File([blob], name, {type:'application/pdf'}), `<span class="pill">Downloaded from CRUK ${new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})}</span><span class="pill">${esc(x.group)}</span>`);
+    await loadFile(new File([blob], name, {type:'application/pdf'}), `<span class="pill">Downloaded from CRUK ${new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})}</span><span class="pill">${esc(x.group)}</span>`, x.url);
   } catch (err) { $('crukStatus').textContent = `Couldn't download ${x.title}: ${err.message}`; }
 }
 $('openCruk').addEventListener('click', async () => { $('cruk').showModal(); $('crukSearch').select(); await loadCruk(false); });
