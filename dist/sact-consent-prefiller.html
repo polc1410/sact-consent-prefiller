@@ -26,6 +26,11 @@
   .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; margin:2px 4px 2px 0; background:#eef1f5; white-space:nowrap; }
   .pill.bad { background:var(--badbg); color:var(--bad); } .pill.warn { background:var(--warnbg); color:var(--warn); }
   .msg { padding:7px 10px; border-radius:6px; font-size:13.5px; margin-top:8px; }
+  .ver { font-size:12.5px; font-weight:500; color:var(--muted); margin-left:6px; white-space:nowrap; }
+  .ver.dev { color:var(--warn); }
+  #updBanner { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0 0; }
+  #updBanner a { font-weight:600; }
+  #updBanner button { padding:2px 10px; font-size:13px; }
   .msg.warn { background:var(--warnbg); color:var(--warn); } .msg.bad { background:var(--badbg); color:var(--bad); } .msg.ok { background:var(--okbg); color:var(--ok); }
   button { font:inherit; border-radius:6px; border:1px solid var(--line); background:#fff; padding:6px 12px; cursor:pointer; color:var(--ink); }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
@@ -92,8 +97,9 @@
 </head>
 <body>
 <header>
-  <h1>SACT consent pre-filler</h1>
-  <p>For the CRUK national SACT consent forms. Runs entirely in this browser. It only ever downloads forms from CRUK: nothing is uploaded, and patient details are never saved.</p>
+  <h1>SACT consent pre-filler <span class="ver" id="appVer"></span></h1>
+  <p>For the CRUK national SACT consent forms. Runs entirely in this browser. It downloads forms from CRUK, and checks for a newer version of itself: nothing is uploaded, and patient details are never saved.</p>
+  <div id="updBanner" class="msg" hidden></div>
 </header>
 <main>
 <div>
@@ -193,13 +199,16 @@
         <input type="file" id="importFile" accept="application/json" hidden>
       </div>
       <div class="note">Settings stay in this browser on this computer. Use Export/Import to copy them to another PC.</div>
+      <label class="check"><input type="checkbox" id="updCheck"> Check for a newer version of this tool when it opens</label>
+      <div class="note" style="margin-top:2px">Reads one small file from the tool's GitHub site, giving the latest version number. Nothing about you or your patients is sent.</div>
+      <div class="note" id="verInfo"></div>
     </details>
   </section>
 </div>
 
 <div class="rightcol">
   <div class="toolbar" id="toolbar" style="display:none">
-    <span class="hint"><b>Boxes:</b> click once to tick, twice to strike through, three times to clear. <b>Blank lines:</b> click to type, Enter to finish.</span>
+    <span class="hint"><b>Boxes:</b> click once to tick, twice to strike through, three times to clear. <b>Blank lines:</b> click to type, Enter to finish. <b>Words:</b> double-click to strike through (e.g. "*delete as appropriate"), again to restore.</span>
     <button id="clearMarks">Clear ticks &amp; typing</button>
     <div class="row2">
       <button id="tickAll" class="primary">✓ I've discussed all the side effects and practicalities: tick them all</button>
@@ -214,6 +223,7 @@
   SACT consent pre-filler · © 2026 Calum Polwart · free for noncommercial use, including all NHS use, under the PolyForm Noncommercial License 1.0.0 ·
   <a href="https://github.com/polc1410/sact-consent-prefiller" target="_blank" rel="noopener">source, updates and requests</a> ·
   not produced or endorsed by Cancer Research UK; consent forms © Cancer Research UK / Guy's and St Thomas' NHS Foundation Trust.<br>
+  <span id="footVer"></span><br>
   Provided as is, without warranty of any kind. It relies on the layout of CRUK's consent forms and website, which may change at any time: always check the completed form before use.
 </footer>
 
@@ -292,6 +302,15 @@
 pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([document.getElementById('pdfworker').textContent], {type:'text/javascript'}));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+// ================= version =================
+const APP = {"version":"0.1.2","built":"2026-12-30","personal":false}; // APPINFO (filled in by build.js)
+const REPO = 'https://github.com/polc1410/sact-consent-prefiller';
+const UPDATE_URLS = ['https://polc1410.github.io/sact-consent-prefiller/version.json', 'https://raw.githubusercontent.com/polc1410/sact-consent-prefiller/main/version.json'];
+const verParts = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); return m ? m.slice(1).map(Number) : null; };
+const verNewer = (a, b) => { const x = verParts(a), y = verParts(b); if (!x || !y) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+const verDev = v => { const x = verParts(v); return !!x && x[2] % 2 === 1; };   // odd last number = development build
+const APP_LABEL = `Version ${APP.version}${verDev(APP.version) ? ' (development)' : ''}${APP.personal ? ', personal copy' : ''}`;
 
 // ================= settings =================
 const STORE = 'sactConsentPrefill.v2';
@@ -378,6 +397,42 @@ $('importFile').addEventListener('change', async e => {
   try { const j = JSON.parse(await e.target.files[0].text()); S = Object.assign(structuredClone(DEFAULTS), j); save(); location.reload(); }
   catch { alert("That file doesn't look like exported settings."); }
 });
+
+// ---- version display and update check ----
+{
+  const built = APP.built ? new Date(APP.built + 'T12:00:00').toLocaleDateString('en-GB') : '';
+  $('appVer').textContent = APP_LABEL.replace('Version ', 'v'); $('appVer').classList.toggle('dev', verDev(APP.version));
+  const line = `${APP_LABEL}${built ? ', built ' + built : ''}`;
+  $('footVer').innerHTML = `${esc(line)} · <a href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">what's changed</a>`;
+  $('verInfo').innerHTML = `${esc(line)}.${verDev(APP.version) ? ' Development builds are for testing: use a stable version (even last number, e.g. 0.1.2) in clinic.' : ''}`;
+  $('updCheck').checked = S.updateCheck !== false;
+  $('updCheck').addEventListener('change', () => { S.updateCheck = $('updCheck').checked; save(); });
+}
+async function checkUpdate() {
+  if (S.updateCheck === false || !verParts(APP.version)) return;
+  let info = null;
+  for (const u of UPDATE_URLS) {
+    try { const r = await fetch(u, {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer'}); if (r.ok) { info = await r.json(); break; } } catch {}
+  }
+  if (!info) return;   // offline or blocked: say nothing
+  // stable copies only hear about stable releases; development copies hear about both
+  const offers = [info.stable, verDev(APP.version) ? info.development : null].filter(r => r && verNewer(r.version, APP.version));
+  const best = offers.sort((a, b) => verNewer(a.version, b.version) ? -1 : 1)[0];
+  const unsafe = info.security && verNewer(info.security.version, APP.version);
+  if (!best && !unsafe) return;
+  const rel = best || info.stable || info.development || {};
+  if (!unsafe && S.dismissedUpdate === rel.version) return;
+  const b = $('updBanner'); b.className = 'msg ' + (unsafe ? 'bad' : 'warn');
+  const when = rel.date ? ` (${new Date(rel.date + 'T12:00:00').toLocaleDateString('en-GB')})` : '';
+  const what = unsafe ? `<b>Security fix available.</b> ${esc(info.security.notes || '')} Please update to version ${esc(rel.version)}${when}.`
+                      : `<b>A newer version is available: ${esc(rel.version)}${verDev(rel.version) ? ' (development)' : ''}${when}.</b> ${esc(rel.notes || '')}`;
+  b.innerHTML = `<span>${what}${APP.personal ? ' This is a personal copy, so it needs rebuilding from the new version.' : ''}</span>
+    <a href="${esc(/^https:\/\//.test(rel.download || '') ? rel.download : REPO)}" target="_blank" rel="noopener">Get it</a>
+    <button type="button" id="updDismiss">${unsafe ? 'Hide for now' : 'Dismiss'}</button>`;
+  b.hidden = false;
+  $('updDismiss').addEventListener('click', () => { b.hidden = true; if (!unsafe) { S.dismissedUpdate = rel.version; save(); } });
+}
+setTimeout(checkUpdate, 1200);
 
 $('mDate').value = new Date().toISOString().slice(0,10);
 ['pSurname','pFirst','pDob','pNhs','pSpecial','mDate'].forEach(id => $(id).addEventListener('input', schedule));
@@ -556,6 +611,7 @@ $('libSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { const
 let srcBytes = null, srcName = '', layout = null, meta = null;
 const marks = new Map();   // boxIndex -> 1 (ticked) | 2 (struck through)
 const texts = new Map();   // blankIndex -> typed text
+const struck = new Set();  // wordIndex of words struck through by double-click
 const drop = $('drop');
 drop.addEventListener('click', () => $('file').click());
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
@@ -567,7 +623,7 @@ let loadNote = '';
 async function loadFile(f, note = '') {
   loadNote = note;
   srcBytes = new Uint8Array(await f.arrayBuffer()); srcName = f.name.replace(/\.pdf$/i, '');
-  marks.clear(); texts.clear(); piSel.clear(); piTicked = false;
+  marks.clear(); texts.clear(); struck.clear(); piSel.clear(); piTicked = false;
   try { ({layout, meta} = await analyse(srcBytes.slice())); }
   catch (err) { $('formmeta').innerHTML = `<div class="msg bad">Couldn't read this PDF: ${esc(err.message)}</div>`; layout = null; return; }
   // remember the version last used, so an update is pointed out
@@ -589,9 +645,13 @@ function buildLines(items) {
     f.box = it.str === 'c' && size > 8 && Math.abs(it.width - size) < 1;   // Webdings "c" = empty tick box
     return f;
   });
-  frags.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  // read top to bottom, and left to right within a row: fragments of one line can sit a fraction of a point apart vertically
+  frags.sort((a, b) => b.y - a.y);
+  const rows = [];
+  for (const f of frags) { const r = rows[rows.length - 1]; if (r && r.y - f.y < 1.5) r.f.push(f); else rows.push({y:f.y, f:[f]}); }
+  const ordered = rows.flatMap(r => r.f.sort((a, b) => a.x - b.x));
   const lines = [];
-  for (const f of frags) {
+  for (const f of ordered) {
     // a tick box always starts its own line; otherwise join fragments separated by normal word spacing only
     const L = f.box ? null : lines.find(l => Math.abs(l.y - f.y) < 1.5 && f.x - l.x1 < (l.frags.length === 1 && l.frags[0].box ? 20 : 8) && f.x >= l.x0 - 1);
     if (L) { L.frags.push(f); L.x1 = Math.max(L.x1, f.x + f.w); } else lines.push({y:f.y, x0:f.x, x1:f.x + f.w, frags:[f]});
@@ -623,7 +683,8 @@ function footerMeta(p1) {
 async function analyse(bytes) {
   const doc = await pdfjsLib.getDocument({data:bytes, verbosity:0, isEvalSupported:false}).promise;
   const pages = [], sizes = [];
-  for (let n = 1; n <= doc.numPages; n++) { const p = await doc.getPage(n); const v = p.getViewport({scale:1}); sizes.push([v.width, v.height]); pages.push(buildLines((await p.getTextContent()).items)); }
+  const words = [];
+  for (let n = 1; n <= doc.numPages; n++) { const p = await doc.getPage(n); const v = p.getViewport({scale:1}); sizes.push([v.width, v.height]); const tc = await p.getTextContent(); pages.push(buildLines(tc.items)); words.push(...itemWords(tc.items, n - 1)); }
   // some templates leave writing lines in the text layer that are covered by the next section: ignore any with text on top
   const covered = (pg, self, y, x0, x1) => pg.some(l => l !== self && !l.isBlank && l.y - y < 11 && y - l.y < 15.5 && Math.min(l.x1, x1) - Math.max(l.x0, x0) > 0.5 * (x1 - x0) && !/_{3,}/.test(l.text));
   pages.forEach(pg => pg.forEach(l => { if (l.isBlank && covered(pg, l, l.y, l.x0, l.x1)) { l.isBlank = false; l.hidden = true; } }));
@@ -719,8 +780,30 @@ async function analyse(bytes) {
     !used.some(u => u.page === b.page && Math.abs(u.y - 1.5 - b.y) < 2.5 && u.x >= b.x0 - 6 && u.x <= b.x1 + 2) &&
     !/sign/i.test(b.label) &&
     !(b.page === 0 && lay.specialLines.some(l => Math.abs(l.y - b.y) < 2 && Math.abs(l.x0 - b.x0) < 4)));
+  lay.words = words;
   doc.destroy();
   return {layout:lay, meta:{...fm, isSact, sizes}};
+}
+// every word on the page with its position, so a double-click can strike it through ("*delete as appropriate")
+const measureCtx = document.createElement('canvas').getContext('2d');
+function itemWords(items, page) {
+  const out = [];
+  for (const it of items) {
+    const s = it.str, t = it.transform; if (!s || !s.trim() || t[1] || t[2]) continue;   // skip empty and rotated text
+    const size = Math.abs(t[3]) || it.height;
+    if (s === 'c' && size > 8 && Math.abs(it.width - size) < 1) continue;                // a tick box
+    // pdf.js gives the width of the whole fragment: share it out by measured character widths
+    measureCtx.font = `${size}px Arial, Helvetica, sans-serif`;
+    const k = it.width / (measureCtx.measureText(s).width || 1), at = i => t[4] + measureCtx.measureText(s.slice(0, i)).width * k;
+    for (const m of s.matchAll(/\S+/g)) {
+      let a = m.index, z = a + m[0].length;
+      while (a < z && /[(\["'‘“]/.test(s[a])) a++;          // leave brackets and punctuation round a word unstruck
+      while (z > a && /[)\]"'’”,.;:]/.test(s[z - 1])) z--;
+      if (z <= a || /^_+$/.test(s.slice(a, z))) continue;
+      out.push({page, x0:at(a), x1:at(z), y:t[5], size, text:s.slice(a, z)});
+    }
+  }
+  return out;
 }
 
 window.__sact = { get layout() { return layout; }, get meta() { return meta; } };
@@ -746,6 +829,8 @@ function showMeta() {
 async function fill() {
   const {PDFDocument, StandardFonts, rgb, PDFString} = PDFLib;
   const doc = await PDFDocument.load(srcBytes);
+  const tool = `SACT consent pre-filler ${APP.version}${verDev(APP.version) ? ' (development)' : ''}${APP.personal ? ', personal copy' : ''}`;
+  doc.setProducer(tool); doc.setCreator(tool);   // records which version filled the form (not printed)
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.05, 0.15, 0.45); const pages = doc.getPages(); const L = layout;
   const put = (pi, pos, text, size = 10, maxW = 200, f = font) => {
@@ -836,6 +921,8 @@ async function fill() {
     }
     if (m === 2) for (const s of b.segs) pg.drawLine({start:{x:s.x0 - 1, y:s.y + 3.6}, end:{x:s.x1 + 1, y:s.y + 3.6}, thickness:0.9, color:ink});
   });
+  // words struck through by double-click
+  for (const i of struck) { const w = L.words[i]; const y = w.y + w.size * 0.3; pages[w.page].drawLine({start:{x:w.x0 - 0.5, y}, end:{x:w.x1 + 0.5, y}, thickness:0.9, color:ink}); }
   // ticked CRUK patient information, as extra pages after the form
   for (const p of piPicked()) await piRender(doc, p);
   return doc.save();
@@ -853,7 +940,7 @@ async function refresh() {
     const t = [...marks.values()].filter(m => m === 1).length, x = [...marks.values()].filter(m => m === 2).length;
     updateTickAllLabel();
     const extra = nPages - meta.sizes.length;
-    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, texts.size && `${texts.size} typed`, extra && `+ ${extra} pages of patient information`].filter(Boolean).join(' · ');
+    $('markCount').textContent = [t && `${t} ticked`, x && `${x} struck through`, struck.size && `${struck.size} word${struck.size > 1 ? 's' : ''} struck out`, texts.size && `${texts.size} typed`, extra && `+ ${extra} pages of patient information`].filter(Boolean).join(' · ');
   } catch (err) { $('status').innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; }
   rendering = false; if (again) { again = false; refresh(); }
 }
@@ -863,7 +950,8 @@ async function renderPages(bytes) {
     box.innerHTML = '';
     for (let n = 1; n <= doc.numPages; n++) {
       const fig = document.createElement('figure'); const cv = document.createElement('canvas'); cv.dataset.page = n - 1;
-      cv.addEventListener('click', onCanvasClick); cv.addEventListener('mousemove', onCanvasMove);
+      cv.addEventListener('click', onCanvasClick); cv.addEventListener('mousemove', onCanvasMove); cv.addEventListener('dblclick', onCanvasDbl);
+      cv.addEventListener('mousedown', e => { if (e.detail > 1) e.preventDefault(); });   // no text selection on double-click
       fig.appendChild(cv); box.appendChild(fig);
     }
   }
@@ -890,6 +978,16 @@ function boxAt(e) {
   return bd < 10 ? best : -1;
 }
 function onCanvasMove(e) { const box = boxAt(e) >= 0; e.currentTarget.classList.toggle('hot', box); e.currentTarget.classList.toggle('txt', !box && blankAt(e) >= 0); }
+function wordAt(e) {
+  const q = pt(e); if (!q) return -1; const {pi, x, y} = q;
+  return layout.words.findIndex(w => w.page === pi && x >= w.x0 - 1 && x <= w.x1 + 1 && y >= w.y - w.size * 0.25 && y <= w.y + w.size * 0.85);
+}
+function onCanvasDbl(e) {
+  if (boxAt(e) >= 0 || blankAt(e) >= 0) return;   // those keep their single-click behaviour
+  const i = wordAt(e); if (i < 0) return;
+  if (struck.has(i)) struck.delete(i); else struck.add(i);
+  schedule(0);
+}
 function onCanvasClick(e) {
   const i = boxAt(e);
   if (i >= 0) { if (i === layout.leaflet) piTicked = false; const s = (marks.get(i) || 0) + 1; if (s > 2) marks.delete(i); else marks.set(i, s); schedule(0); return; }
@@ -907,7 +1005,7 @@ function openEditor(cv, i) {
   inp.addEventListener('blur', () => inp.commit());
   cv.parentElement.appendChild(inp); inp.focus(); editor = inp;
 }
-$('clearMarks').addEventListener('click', () => { if ((marks.size || texts.size) && !confirm('Clear all ticks, strike-throughs and typed text?')) return; marks.clear(); texts.clear(); piTicked = false; schedule(0); });
+$('clearMarks').addEventListener('click', () => { if ((marks.size || texts.size || struck.size) && !confirm('Clear all ticks, strike-throughs and typed text?')) return; marks.clear(); texts.clear(); struck.clear(); piTicked = false; schedule(0); });
 
 // ================= tick them all =================
 function tickAll(force) {

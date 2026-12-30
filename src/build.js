@@ -11,6 +11,12 @@ put('/*PDFLIB*/', lib('pdf-lib/dist/pdf-lib.min.js'));
 put('/*PDFJS*/', lib('pdfjs-dist/build/pdf.min.js'));
 put('/*PDFWORKER*/', lib('pdfjs-dist/build/pdf.worker.min.js'));
 const args = process.argv.slice(2);
+// stamp the version (package.json), build date and personal/public into the page
+const version = JSON.parse(fs.readFileSync(path.join(dir, '..', 'package.json'), 'utf8')).version;
+const app = {version, built:new Date().toISOString().slice(0, 10), personal:args[0] === '--personal'};
+const appLine = /const APP = \{[^\n]*\}; \/\/ APPINFO/;
+if (!appLine.test(t)) throw new Error('APPINFO line not found in template.html');
+t = t.replace(appLine, () => `const APP = ${JSON.stringify(app)}; // APPINFO`);
 let out = path.join(dir, '..', 'dist', 'sact-consent-prefiller.html');
 if (args[0] === '--personal') {
   const defaults = fs.readFileSync(path.resolve(args[1]), 'utf8').trim();
@@ -19,4 +25,4 @@ if (args[0] === '--personal') {
 }
 fs.mkdirSync(path.dirname(out), {recursive:true});
 fs.writeFileSync(out, t);
-console.log(`${out} (${(t.length / 1e6).toFixed(2)} MB)`);
+console.log(`${out} (${(t.length / 1e6).toFixed(2)} MB, version ${version}${app.personal ? ', personal' : ''})`);
