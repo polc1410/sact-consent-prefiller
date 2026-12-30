@@ -23,10 +23,27 @@ It opens the current official form straight from CRUK, adds the details you'd ot
 
 - It is one HTML file that runs entirely in the browser. There is no server and no account.
 - It downloads from CRUK: the list of forms, the forms themselves, the drug A–Z and patient information pages. When it opens it also reads one small file from this project's GitHub site to see whether a newer version exists (this can be turned off in Settings). Nothing is uploaded, and nothing about you or your patients is sent.
-- Patient details are never stored. They are cleared by "New patient" or when another form is loaded. Only your own settings (name, oncologists, units, favourites) are kept, in the browser on that computer.
+- Patient details are never stored. They are cleared by "New patient" or when another form is loaded. Only your own settings are kept, in the browser on that computer: see [What this tool stores on this computer](#what-this-tool-stores-on-this-computer).
 - It finds each field by reading the form's printed labels rather than fixed positions, so it copes with different regimens and new versions. If it can't find a field it says so and leaves it blank rather than guessing. **Always look over the filled form before use.**
 - Ticks and clinical judgement remain the clinician's. The "tick them all" button is a convenience, not a substitute for the discussion it records.
 - Before using it for electronic sending or signing, check your organisation's consent and information governance policies and the [UK SACT Board / CRUK guidance on electronic consent](https://cruk.org/sact_consent).
+
+## What this tool stores on this computer
+
+| What | Where in the browser | Personal data? |
+|---|---|---|
+| Your settings: name and job title, consultants, chemo units (name, Trust, contact), favourites, form versions seen, on/off options | `localStorage`, key `sactConsentPrefill.v2` | Yes: staff details you entered |
+| Copy of CRUK's form list | `localStorage`, key `sactConsentPrefill.crukList` | No |
+| Copy of CRUK's drug A–Z list | `localStorage`, key `sactConsentPrefill.piList` | No |
+| The forms folder you chose, if any | IndexedDB database `sactConsentPrefill` | No |
+| **Patient details** | **Not stored.** Held in the page's memory only; cleared by "New patient", another form, or closing the page | – |
+
+- No cookies, tracking or analytics. Nothing is uploaded. The tool contacts only Cancer Research UK (form list, forms, drug A–Z, patient information pages) and, for the version check, this project's GitHub site, which is sent nothing about you or your patients and can be turned off in Settings.
+- The author never receives any data. What is entered stays in that browser, and the person or organisation using the tool is responsible for it, as with any local software.
+- This storage only remembers what the user typed in so it can be filled in for them. It appears to fall within the "strictly necessary" exemption of PECR (the UK's cookie rules), so no consent banner is used. Your IG team or DPO should confirm this for your organisation.
+- **Moving between computers:** settings are kept under your own login. Whether they follow you to another PC depends on how your organisation sets up browser profiles; if not, use Export/Import in Settings. Only where a shared or generic login is used could someone else see them (staff details, never patient details).
+- **Clearing it:** Settings → "Clear all my settings from this computer" removes all of the above.
+- **Hosted copies:** browsers share storage between pages at the same site. Every GitHub Pages site under `polc1410.github.io` counts as one site, so another page published there could read these settings. A copy hosted on an NHS intranet or its own domain avoids this.
 
 ## Using it
 

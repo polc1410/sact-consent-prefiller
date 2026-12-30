@@ -175,8 +175,8 @@
       <button id="print" disabled>Open to print</button>
       <button id="newPt">New patient</button>
     </div>
-    <label class="check"><input type="checkbox" id="omitGuide"> Leave out the "Guidance for health professionals" page <span class="hint">(a note on the page before says where to find it)</span></label>
-    <label class="check"><input type="checkbox" id="oddStart"> Start patient information on a new sheet <span class="hint">(for double-sided printing: choose double-sided in the print dialog)</span></label>
+    <label class="check"><input type="checkbox" id="omitGuide"> <span>Leave out the "Guidance for health professionals" page<br><span class="hint">A note on the page before says where to find it.</span></span></label>
+    <label class="check"><input type="checkbox" id="oddStart"> <span>Start patient information on a new sheet<br><span class="hint">For double-sided printing: choose double-sided in the print dialog.</span></span></label>
     <div id="status"></div>
     <div class="note">"New patient" clears patient details, ticks, strike-throughs and typed text. They're also cleared when you load another form.</div>
   </section>
@@ -200,7 +200,17 @@
         <button id="importS">Import settings</button>
         <input type="file" id="importFile" accept="application/json" hidden>
       </div>
-      <div class="note">Settings stay in this browser on this computer. Use Export/Import to copy them to another PC.</div>
+      <div class="note">Settings stay in this browser, under your login on this computer. If they don't follow you to another PC, use Export/Import to copy them across.</div>
+      <details class="note" style="margin-top:6px"><summary>What this tool stores on this computer</summary>
+        <ul style="margin:4px 0 0;padding-left:18px">
+          <li>Your settings: your name and job title, consultants, chemo units, favourites, form versions seen and the options above.</li>
+          <li>Copies of CRUK's form list and drug A–Z, so they load quickly.</li>
+          <li>The forms folder you chose, if any.</li>
+          <li><b>Patient details are never stored.</b> They are only held while the page is open, and are cleared by "New patient", another form, or closing the page.</li>
+        </ul>
+        No cookies, tracking or analytics. Nothing is uploaded. It only contacts Cancer Research UK, and this tool's GitHub site for the version check.
+      </details>
+      <div class="actions" style="margin-top:8px"><button id="clearAll">Clear all my settings from this computer</button></div>
       <label class="check"><input type="checkbox" id="updCheck"> Check for a newer version of this tool when it opens</label>
       <div class="note" style="margin-top:2px">Reads one small file from the tool's GitHub site, giving the latest version number. Nothing about you or your patients is sent.</div>
       <div class="note" id="verInfo"></div>
@@ -332,6 +342,12 @@ document.querySelectorAll('#teamMode input').forEach(r => r.addEventListener('ch
 renderTeamMode();
 if (!S.name || !S.oncologists.length || !S.units.length) $('settingsBox').open = true;
 
+$('clearAll').addEventListener('click', async () => {
+  if (!confirm('Remove your settings, consultants, units and favourites, and the saved CRUK lists, from this browser? Export your settings first if you want to keep them.')) return;
+  for (const k of [STORE, 'sactConsentPrefill.crukList', 'sactConsentPrefill.piList']) localStorage.removeItem(k);
+  await new Promise(res => { const r = indexedDB.deleteDatabase('sactConsentPrefill'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+  location.reload();
+});
 $('exportS').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type:'application/json'}));
   a.download = 'sact-consent-settings.json'; a.click();
