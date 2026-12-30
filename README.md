@@ -49,7 +49,8 @@ node src/build.js --personal my-defaults.local.js my-prefiller.html
 ```
 npm install
 npm run build        # writes dist/sact-consent-prefiller.html
-npm test             # downloads two live forms from CRUK and fills them (needs Chromium: npx playwright install chromium)
+npm test             # update-check test (offline), then live CRUK forms: fills CAPOX and a breast form, and strikes words on Abemaciclib
+                     # (needs Chromium: npx playwright install chromium)
 ```
 
 `src/template.html` is the whole app; `src/build.js` inlines [pdf-lib](https://pdf-lib.js.org/) (to write the PDF) and [PDF.js](https://mozilla.github.io/pdf.js/) (to read and preview it) so the result is a single offline-capable file. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

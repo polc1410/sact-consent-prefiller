@@ -304,7 +304,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 // ================= version =================
-const APP = {"version":"0.1.1","built":"2026-12-29","personal":false}; // APPINFO (filled in by build.js)
+const APP = {"version":"0.1.2","built":"2026-12-30","personal":false}; // APPINFO (filled in by build.js)
 const REPO = 'https://github.com/polc1410/sact-consent-prefiller';
 const UPDATE_URLS = ['https://polc1410.github.io/sact-consent-prefiller/version.json', 'https://raw.githubusercontent.com/polc1410/sact-consent-prefiller/main/version.json'];
 const verParts = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); return m ? m.slice(1).map(Number) : null; };
