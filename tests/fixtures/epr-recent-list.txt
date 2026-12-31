@@ -1,0 +1,62 @@
+Location
+Patient Details
+Class
+Allergies
+!
+EWS
+Spec/Dr
+EDD
+Tasks
+W4W
+Docs
+Accessed On
+SAMPLE, ALICE
+F
+RXX
+X100001
+DOB
+04-Mar-197858y
+OP
+MONC
+S CLINICIAN
+https://epr.example.invalid/Worklist/MyLists/RecentPatients/Patient/00000000-0000-4000-8000-000000000001/Documents/upload-doc
+1hr 36min ago
+EXAMPLE, JULIE
+F
+RXX
+X100002
+DOB
+26-Jan-198066y
+OP
+1
+0
+ONC
+M CLINICIAN
+https://epr.example.invalid/Worklist/MyLists/RecentPatients/Patient/00000000-0000-4000-8000-000000000002/Documents/upload-doc
+2hr 14min ago
+WARD1Chair9
+TESTER, PAUL
+M
+RXX
+X100003
+DOB
+01-Feb-198066y
+IP
+0
+1
+CONC
+D CLINICIAN
+https://epr.example.invalid/Worklist/MyLists/RecentPatients/Patient/00000000-0000-4000-8000-000000000003/Documents/upload-doc
+2hr 29min ago
+Previous
+1
+2
+3
+Next
+EXAMPLE,MAUREEN
+DOB
+12-Mar-1976(50y)
+RXX
+X999999
+NHS
+999 999 9999

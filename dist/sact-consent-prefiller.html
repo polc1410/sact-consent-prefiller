@@ -149,6 +149,7 @@
     <div id="clipBanner"></div>
     <div style="display:flex;justify-content:space-between;align-items:end;margin-top:8px"><label for="epr" style="margin:0">From EPR (paste here, or)</label><button id="clipNow" style="padding:3px 10px;font-size:13px">Paste from clipboard</button></div>
     <textarea id="epr" rows="3" placeholder="Paste the patient banner or demographics here" autocomplete="off"></textarea>
+    <div id="eprMsg"></div>
     <div class="parsed">
       <div><label for="pSurname">Surname</label><input type="text" id="pSurname" autocomplete="off"></div>
       <div><label for="pFirst">First name(s)</label><input type="text" id="pFirst" autocomplete="off"></div>
@@ -316,7 +317,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 // ================= version =================
-const APP = {"version":"0.1.4","built":"2026-12-30","personal":false}; // APPINFO (filled in by build.js)
+const APP = {"version":"0.1.5","built":"2026-12-31","personal":false}; // APPINFO (filled in by build.js)
 const REPO = 'https://github.com/polc1410/sact-consent-prefiller';
 const UPDATE_URLS = ['https://polc1410.github.io/sact-consent-prefiller/version.json', 'https://raw.githubusercontent.com/polc1410/sact-consent-prefiller/main/version.json'];
 const verParts = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); return m ? m.slice(1).map(Number) : null; };
@@ -480,8 +481,23 @@ function flagNhs() {
   if (!v) { f.textContent = ''; return; }
   f.textContent = nhsValid(v) ? '✓ valid' : '⚠ check digit fails'; f.style.color = nhsValid(v) ? 'var(--ok)' : 'var(--bad)';
 }
+// How many different patients a paste contains. Copying from an EPR can pick up a recent-patients list as well as the
+// open patient, and taking the first name with the last NHS number puts the wrong patient on the form. Counts distinct
+// "SURNAME, First" names at the start of a line, labelled dates of birth and valid NHS numbers; the same patient
+// repeated (e.g. the NHS number shown twice in a banner) counts once.
+function eprPatients(t) {
+  const names = new Map(), dobs = new Set(), nhs = new Set();
+  for (const m of t.matchAll(/^[ \t]*(?:(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof)\.?\s+)?([A-Z][A-Z'\-]+(?:[ \-][A-Z][A-Z'\-]+)*)[ \t]*,[ \t]*([A-Za-z][A-Za-z'\-]*)/gm)) {
+    const k = (m[1] + ',' + m[2]).toUpperCase(); if (!names.has(k)) names.set(k, `${m[1]}, ${m[2]}`.toUpperCase());
+  }
+  for (const m of t.matchAll(/(?:D\.?O\.?B\.?|Date of birth|Born)\s*[:\-]?\s*(\d{1,2})[\/.\- ]([A-Za-z]{3,9}|\d{1,2})[\/.\- ](\d{4}|\d{2})/gi)) { const d = normDate(m); if (d) dobs.add(d); }
+  for (const m of t.match(/\b\d{3}[\s-]?\d{3}[\s-]?\d{4}\b/g) || []) if (nhsValid(m)) nhs.add(m.replace(/\D/g, ''));
+  return {count:Math.max(names.size, dobs.size, nhs.size), names:[...names.values()]};
+}
 function parseEpr(txt) {
   const out = {}; const t = txt.replace(/\r/g, '');
+  const pts = eprPatients(t);
+  if (pts.count > 1) return {multiple:pts.count, names:pts.names};   // never guess which one
   // NHS number: prefer one labelled NHS, else any valid 10-digit number
   const lab = /NHS\s*(?:No\.?|Number|#)?\s*[:\-]?\s*(\d{3}[\s-]?\d{3}[\s-]?\d{4})/i.exec(t);
   if (lab) out.nhs = fmtNhs(lab[1]);
@@ -508,8 +524,10 @@ function parseEpr(txt) {
   }
   return out;
 }
+const multiMsg = p => `<b>This contains ${p.multiple} different patients</b>${p.names.length ? ' (' + p.names.slice(0, 4).map(esc).join(' · ') + (p.names.length > 4 ? ' …' : '') + ')' : ''}, so nothing has been filled in. Copy just the one patient's banner, for example without the recent patients list, and try again.`;
 $('epr').addEventListener('input', () => {
   const p = parseEpr($('epr').value);
+  $('eprMsg').innerHTML = p.multiple ? `<div class="msg bad">${multiMsg(p)}</div>` : '';
   $('pSurname').value = p.surname || ''; $('pFirst').value = p.first || '';
   $('pDob').value = p.dob || ''; $('pNhs').value = p.nhs || '';
   flagNhs(); schedule();
@@ -549,6 +567,7 @@ async function checkClipboard(manual) {
     if (!txt || (!manual && txt === lastClip)) return;     // nothing new since last time
     lastClip = txt;
     const p = parseEpr(txt);
+    if (p.multiple) { clipMsg(multiMsg(p), 'bad'); return; }
     if (!p.nhs || !nhsValid(p.nhs)) { if (manual) clipMsg('No valid NHS number found in what was copied.', 'warn'); return; }
     const cur = $('pNhs').value.replace(/\D/g, '');
     if (cur && cur === p.nhs.replace(/\D/g, '')) { if (manual) clipMsg('That patient is already filled in.'); return; }
@@ -567,7 +586,7 @@ window.addEventListener('focus', () => { if (S.clipAuto) checkClipboard(false); 
 document.addEventListener('visibilitychange', () => { if (S.clipAuto && document.visibilityState === 'visible') checkClipboard(false); });
 
 function clearPatient() {
-  ['epr','pSurname','pFirst','pDob','pNhs','pSpecial'].forEach(id => $(id).value = ''); clipMsg('');
+  ['epr','pSurname','pFirst','pDob','pNhs','pSpecial'].forEach(id => $(id).value = ''); clipMsg(''); $('eprMsg').innerHTML = '';
   marks.clear(); texts.clear(); if (S.autoTick && layout) tickAll(true); flagNhs(); schedule();
 }
 $('newPt').addEventListener('click', clearPatient);
