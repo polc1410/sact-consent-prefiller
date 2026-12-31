@@ -510,6 +510,10 @@ function parseEpr(txt) {
   let m = /Name\s*[:\-]\s*([^\n\t|]+)/i.exec(t);
   let nameStr = m ? m[1] : null;
   if (!nameStr) { m = /^\s*((?:Mr|Mrs|Ms|Miss|Mx|Dr)\.?\s+)?[A-Z][A-Z'\-]+(?:\s[A-Z][A-Z'\-]+)*\s*,\s*[A-Za-z'\- ]+/m.exec(t); if (m) nameStr = m[0]; }
+  if (!nameStr) {   // "SURNAME FIRST Title …" banners, e.g. "EXAMPLE-SAMPLE JANE Ms gender female Born …": surname first, title after the names
+    m = /^\s*([A-Z][A-Z'\-]+)((?:\s+[A-Z][A-Z'\-]*)+)\s+(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof)\.?(?=\s|$)/m.exec(t);
+    if (m) nameStr = `${m[1]}, ${m[2].trim()}`;
+  }
   if (!nameStr) {   // one-line banners: "Mr Alex SMITH  DOB 01/02/1960  NHS ..." -> the words before the first label or number
     for (const raw of t.split('\n')) { const head = raw.split(/\b(?:D\.?O\.?B|Born|NHS|MRN|Hosp|Age|Gender|Sex|Address)\b|\d/i)[0].replace(/[:|,\-]+\s*$/, '').trim();
       if (/^(?:(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof)\.?\s+)?[A-Za-z'\-]+(?:\s+[A-Za-z'\-]+){1,3}$/.test(head)) { nameStr = head; break; } }

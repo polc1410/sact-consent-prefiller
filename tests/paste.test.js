@@ -26,6 +26,9 @@ const banner = list.slice(list.indexOf('EXAMPLE,MAUREEN'));
   r = await paste('EXAMPLE, Maureen   DOB: 12/03/1976   NHS No: 999 999 9999\nNHS Number 9999999999   Hosp No X999999');
   check(r.sur === 'EXAMPLE' && r.nhs === '999 999 9999' && !r.msg, 'same NHS number shown twice counts as one patient');
 
+  r = await paste(fixture('epr-one-line.txt'));   // another EPR: surname first, title after, and the NHS number twice
+  check(r.sur === 'EXAMPLE-SAMPLE' && r.first === 'Jane' && r.dob === '15/06/1974' && r.nhs === '999 999 9999' && !r.msg, `one-line banner, title after the name: ${r.sur}, ${r.first}, ${r.dob}, ${r.nhs}`);
+
   r = await paste(banner.replace('999 999 9999', '999 000 0018') + '\nNHS 999 999 9999');
   check(!r.nhs && /2 different patients/.test(r.msg), 'two different NHS numbers: nothing filled in');
 

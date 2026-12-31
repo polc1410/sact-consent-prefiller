@@ -10,6 +10,7 @@ Security fixes are marked **Security**.
 ## 0.1.5 (development, to be released as 0.1.6)
 
 - **Patient safety:** if pasted text contains more than one patient (for example an EPR's recent patients list as well as the open patient's banner), nothing is filled in and a red message names the patients found. Previously the first name and the only NHS number could come from different patients. Applies to the paste box and the clipboard fill-in. (#10)
+- Reads banners that give the surname first and the title after the names, e.g. "EXAMPLE-SAMPLE JANE Ms gender female Born 15/06/1974 … NHS 999 999 9999". Previously the title ended up in the first name. (#10)
 
 ## 0.1.4 – 2026-12-30
 
